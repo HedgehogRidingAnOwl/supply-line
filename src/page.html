@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Supply Line Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--kinetic:#5b6b8c;--fire:#e0672a;--shock:#b08a00;--acid:#3f9a3c;
+  --bg:#e8ecef;--surface:#ffffff;--surface2:#f2f5f7;--fg:#17252d;--muted:#5a6b75;--line:#c8d2d8;
+  --cell:#d6e0e4;--path:#f1e3c6;--tower:#1f5f8b;--enemy:#c8403a;--panel:#f6f9fa;--accent:#b0690a;--accent-ink:#ffffff;
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--kinetic:#9db0d6;--fire:#ff9a5c;--shock:#e6c000;--acid:#7bd36f;
+  --bg:#10161a;--surface:#172026;--surface2:#1d282f;--fg:#dbe6eb;--muted:#8e9fa8;--line:#2b3a42;
+  --cell:#1a262c;--path:#4b4535;--tower:#5cb3e6;--enemy:#ff7a66;--panel:#131b20;--accent:#f0a630;--accent-ink:#1d1405;color-scheme:dark}}
+:root[data-theme="dark"]{--kinetic:#9db0d6;--fire:#ff9a5c;--shock:#e6c000;--acid:#7bd36f;
+  --bg:#10161a;--surface:#172026;--surface2:#1d282f;--fg:#dbe6eb;--muted:#8e9fa8;--line:#2b3a42;
+  --cell:#1a262c;--path:#4b4535;--tower:#5cb3e6;--enemy:#ff7a66;--panel:#131b20;--accent:#f0a630;--accent-ink:#1d1405;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "Barlow",system-ui,sans-serif}
+main{max-width:1340px;margin:0 auto;padding:16px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:14px}
+.brand{display:flex;align-items:baseline;gap:10px}
+h1{font:700 1.7rem/1 "Barlow Semi Condensed",system-ui,sans-serif;margin:0}
+.brand span{color:var(--muted);font-size:.9rem}
+.hud{display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:88px}
+.stat .k{display:block;font-size:.78rem;color:var(--muted)}
+.stat .v{display:block;font:600 1.3rem/1.15 "Barlow Semi Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.stat .sub{display:block;font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.stat.sup{min-width:200px}
+.stat.warn{border-color:var(--enemy)}.stat.warn .v{color:var(--enemy)}
+.meter{display:block;height:5px;border-radius:3px;background:var(--surface2);overflow:hidden;margin:3px 0 2px}
+.meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:980px){.layout{grid-template-columns:minmax(0,1fr) 330px;align-items:start}}
+.intel{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:.9rem;color:var(--muted);margin-bottom:8px}
+.intel b{color:var(--fg);font-weight:600}
+#iRes{display:inline-flex;flex-wrap:wrap;gap:4px 10px;color:var(--fg)}
+#iRes span{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+#cv{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);touch-action:manipulation;cursor:crosshair}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+button:hover:not(:disabled){border-color:var(--muted)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;padding:8px 18px}
+.primary:hover:not(:disabled){filter:brightness(1.07);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--muted);margin-left:8px}
+.primary kbd{color:inherit;border-color:currentColor;opacity:.75}
+@media (hover:none){kbd{display:none}}
+.boardwrap{position:relative}
+.scroller{overflow-x:auto;border-radius:10px}
+@media (max-width:640px){
+  main{padding-top:10px}
+  .top{gap:8px;margin-bottom:10px}
+  h1{font-size:1.3rem}.brand span{display:none}
+  .hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+  .stat,.stat.sup{min-width:0;padding:5px 8px;border-radius:8px}
+  .stat .k{font-size:.72rem}.stat .v{font-size:1.02rem}
+  .stat .sub{font-size:.7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hFlow{display:none}
+  .intel{font-size:.82rem;gap:2px 14px}
+  .ei canvas{width:16px;height:16px}
+}
+.dock{display:none}
+@media (pointer:coarse){
+  #cv{min-width:calc(var(--cols,20) * 30px)}
+  main{padding-bottom:170px}
+  .dock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.14);
+    padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+  .drow{display:flex;align-items:center;gap:8px}
+  #dockTxt{flex:1;min-width:0;font-size:.86rem;line-height:1.3}
+  .dbtns{display:flex;gap:6px;flex:none}
+  .dbtns button{padding:8px 12px}
+  .strip{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
+  .strip button{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 6px 3px;min-width:62px;font-size:.72rem;line-height:1.15}
+  .strip .sw{width:28px;height:28px}
+  .strip .poor small{color:var(--enemy)}
+  .strip button[hidden]{display:none}
+  .controls button{padding:9px 14px}
+}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;border-radius:10px;background:rgba(10,16,20,.62);color:#fff;text-align:center}
+.over[hidden]{display:none}
+.over [hidden]{display:none!important}
+.over h2{margin:0;font:700 clamp(1.4rem,4vw,2rem)/1.1 "Barlow Semi Condensed",system-ui,sans-serif;text-wrap:balance}
+.over p{margin:0;opacity:.85}
+.over .ob{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:4px}
+.over button{font-size:1.02rem;padding:10px 20px}
+.over .alt{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.45)}
+.over .alt:hover:not(:disabled){border-color:#fff}
+.perkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(100%,760px)}
+.perkbtn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px 14px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px}
+.perkbtn strong{font:600 1.05rem "Barlow Semi Condensed",system-ui,sans-serif}
+.perkbtn span{font-size:.86rem;color:var(--muted)}
+.perkbtn:hover:not(:disabled){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+@media (max-width:640px){.perkgrid{grid-template-columns:1fr;gap:6px}.perkbtn{padding:8px 10px}.perkbtn span{font-size:.8rem}}
+#perkOv{overflow:auto;justify-content:safe center}
+#perkTxt{max-width:64ch}
+@media (max-width:640px){.over{position:fixed;inset:0;z-index:30;border-radius:0;background:rgba(10,16,20,.9);overflow:auto;justify-content:safe center;
+  padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}}
+.over .stats{font-size:.92rem;line-height:1.5;opacity:.95}
+.over .best{font-weight:600;color:#ffd37a;opacity:1}
+#perkUl{margin:0;padding-left:1.1em;font-size:.88rem}#perkUl li{margin-bottom:4px}#perkUl b{font-weight:600}
+.brand .guide-btn{align-self:center;margin-left:6px;padding:5px 12px;font-size:.9rem}
+.modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(8,12,15,.6);
+  padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.modal[hidden]{display:none}
+.mbox{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:14px;width:min(900px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 0}
+.mhead h2{margin:0;font:700 1.45rem "Barlow Semi Condensed",system-ui,sans-serif}
+.gtabs{display:flex;gap:6px;padding:12px 18px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;flex:none}
+.gtabs button{flex:none;padding:6px 12px;font-size:.92rem}
+.gtabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.gbody{padding:16px 18px 20px;overflow-y:auto;line-height:1.5}
+.gbody h3{font:600 1.15rem "Barlow Semi Condensed",system-ui,sans-serif;margin:18px 0 8px}
+.gbody h3:first-child{margin-top:0}
+.gbody p{margin:0 0 10px;max-width:70ch}
+.gbody ul{margin:0 0 10px;padding-left:1.2em}.gbody li{margin-bottom:4px;max-width:70ch}
+.gitem{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.gitem:first-of-type{border-top:0}
+.gitem canvas{width:36px;height:36px}
+.gitem .gname{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.gitem .gname strong{font:600 1.08rem "Barlow Semi Condensed",system-ui,sans-serif}
+.gitem .gmeta{font-size:.84rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.gitem p{margin:2px 0 0}
+.gbranches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.gbranch{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.88rem}
+.gbranch b{display:block;font-weight:600;margin-bottom:2px}
+.gbranch ol{margin:0;padding-left:1.3em}.gbranch li{margin-bottom:3px}
+.gbranch .lock{color:var(--enemy);font-size:.82rem}
+.gtable{border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin-bottom:10px}
+.gtable th,.gtable td{border-bottom:1px solid var(--line);padding:5px 10px 5px 0;text-align:left;vertical-align:top}
+.gtable th{font-weight:600;color:var(--muted)}
+.gwrap{overflow-x:auto}
+@media (max-width:640px){.modal{padding:0}.mbox{border-radius:0;height:100%;border:0}.gbranches{grid-template-columns:1fr}.mhead{padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0}.gtabs,.gbody{padding-left:16px;padding-right:16px}}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;cursor:pointer}
+.chk input{width:17px;height:17px;accent-color:var(--accent);margin:0}
+.status{margin-top:8px;min-height:1.45em;font-size:.92rem}
+#msg{margin-top:2px;color:var(--muted)}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2,.card summary{font:600 1.08rem "Barlow Semi Condensed",system-ui,sans-serif;margin:0}
+.card h2{margin-bottom:8px}
+.card summary{cursor:pointer}
+.grp{font-size:.8rem;color:var(--muted);margin:10px 0 4px}
+.grp:first-child{margin-top:0}
+.pal{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pal button{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 8px;min-width:0}
+.sw{flex:none;width:30px;height:30px;display:block}
+.intel>span{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+#iNext{display:inline-flex;flex-wrap:wrap;gap:2px 10px}
+.ei{display:inline-flex;align-items:center;gap:3px}
+.ei canvas{width:20px;height:20px}
+.pal .nm{flex:1;min-width:0;font-size:.88rem;line-height:1.15}
+.pal .nm small{display:block;color:var(--muted);font-size:.78rem}
+.pal .poor small{color:var(--enemy)}
+.pal kbd{margin-left:0}
+.selhead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.selhead strong{font:600 1.05rem "Barlow Semi Condensed",system-ui,sans-serif}
+.selstat{margin:0 0 10px;font-size:.9rem}
+.suplist{list-style:none;margin:-4px 0 10px;padding:0;font-size:.86rem}.suplist[hidden]{display:none}
+.suplist li{display:flex;gap:7px;align-items:baseline;margin-bottom:3px}.suplist .suphead{color:var(--muted);display:block}
+.supdot{flex:none;width:9px;height:9px;border-radius:50%;display:inline-block;transform:translateY(1px)}
+.muted{color:var(--muted)}
+.small{font-size:.86rem;margin:0 0 8px}
+.upg{display:grid;gap:8px;margin-bottom:10px}
+.opt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2)}
+.opt .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.opt p{margin:3px 0 8px;font-size:.86rem;color:var(--muted)}
+.opt button{width:100%}
+.opt .path{font-size:.8rem;margin-top:-4px;opacity:.85}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.sell{color:var(--enemy)}
+.setup{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin-top:12px}
+.setup input,.setup select{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+.code{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.code input{flex:1 1 160px;min-width:0;font-variant-numeric:tabular-nums;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.help ul{margin:10px 0 0;padding-left:1.2em}
+.help li{margin-bottom:4px}
+.alerts{display:grid;gap:6px;margin-bottom:8px}
+.brand{flex-wrap:wrap;row-gap:6px}
+.rpbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:.92rem}
+.rpbar[hidden]{display:none}.rpbar .rpb{display:flex;flex-wrap:wrap;gap:6px}.rpbar button{padding:5px 10px}
+.rtable{width:100%}.rtable td{white-space:nowrap}.rtable .acts{display:flex;gap:4px;flex-wrap:wrap}.rtable .acts button{padding:3px 8px;font-size:.84rem}
+.chip{display:inline-block;padding:0 7px;border-radius:10px;font-size:.78rem;border:1px solid var(--line)}.chip.ok{color:#2f8f4e;border-color:#2f8f4e}.chip.no{color:var(--enemy);border-color:var(--enemy)}
+.rtable .why{font-size:.75rem;color:var(--muted,inherit);opacity:.85;max-width:16em;white-space:normal;margin-top:2px}
+.abox{width:min(440px,100%)}.abox .gbody button{display:block;width:100%;margin:0 0 8px;padding:10px;font-weight:600}
+.saved{margin-top:14px}.saved h3{margin:0 0 6px}.maplist{list-style:none;margin:8px 0 0;padding:0;max-height:180px;overflow:auto}
+.maplist li{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)}.maplist li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maplist button{padding:3px 9px;font-size:.84rem}
+.lbtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.lbtabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.lbf{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px;font-size:.9rem}.lbf select{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.alert{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--enemy);border-radius:10px;padding:8px 12px;font-size:.9rem;line-height:1.4}
+.alert[hidden]{display:none}
+.alert.dir{border-left-color:var(--accent)}
+.alert>canvas{flex:none;width:30px;height:30px}
+.alert>div{flex:1;min-width:0}
+.alert b{font-weight:600}
+.alert .tip,.alert .bhp{color:var(--muted)}
+.bbar{position:relative;height:8px;border-radius:4px;background:var(--surface2);overflow:hidden;margin:5px 0 2px}
+.bbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--enemy)}
+.bbar u{position:absolute;left:0;top:0;height:3px;width:0;background:#58c6ff}
+.wxd{color:var(--muted);font-size:.84rem}
+.perkbtn .up{color:var(--fg);font-size:.86rem}.perkbtn .dn{color:var(--enemy);font-size:.86rem}.perkbtn .now{font-size:.78rem}
+.perkbtn .tag{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:600}
+.perkbtn .bph{display:flex;align-items:center;gap:8px;color:var(--fg);font-size:inherit}
+.perkbtn .bph>span{display:flex;flex-direction:column;color:var(--fg);font-size:inherit}
+.flist{margin:0;padding:0;list-style:none;font-size:.86rem}
+.flist li{position:relative;padding-left:14px;margin-bottom:3px}
+.flist li::before{content:"";position:absolute;left:0;top:.48em;width:7px;height:7px;border-radius:50%;background:#3fb950}
+.flist li.con::before{background:var(--enemy)}
+#facCard .rule{margin:0 0 8px;font-size:.9rem}
+#facCard{margin-top:12px}
+@media (min-width:980px){#facCard .flist{columns:2;column-gap:28px}}
+.flist li{break-inside:avoid}
+.sbox{width:min(780px,100%)}
+.scols{display:grid;gap:14px 28px}
+@media (min-width:720px){.scols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.scols .setup{margin-top:0}
+.sfac h3{margin:0 0 6px}
+.sfac .rule{font-size:.9rem;margin:0 0 8px}
+#sMsg{min-height:1.2em;margin:8px 0 0}
+#bNewRun[aria-pressed="true"]{border-color:var(--enemy);color:var(--enemy);box-shadow:none}
+.setup .chk{font-size:.88rem;justify-self:start}
+.setup input[type="checkbox"]{width:17px;padding:0}
+.alert .more{display:none;color:var(--accent);font-weight:600;margin-left:.3em}
+@media (max-width:640px){.alert{font-size:.84rem;padding:7px 10px;cursor:pointer}.alert .ad{display:none}.alert.open .ad{display:block}.alert .more{display:inline}.alert.open .more{display:none}.wxd{display:block;font-size:.78rem}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+  <div class="brand"><h1>Supply Line</h1><span>prototype</span><button id="bGuide" class="guide-btn">Guide<kbd>G</kbd></button><button id="bRuns" class="guide-btn">My runs</button><button id="bBoards" class="guide-btn" hidden>Leaderboards</button><button id="bAcct" class="guide-btn" hidden>Sign in</button></div>
+  <div class="hud" aria-live="off">
+    <div class="stat"><span class="k">Cash</span><span class="v" id="hCash">0</span></div>
+    <div class="stat" id="sHp"><span class="k">Base</span><span class="v" id="hHp">10 / 10</span></div>
+    <div class="stat"><span class="k">Wave</span><span class="v" id="hWave">0</span><span class="sub" id="hPhase">building</span></div>
+    <div class="stat sup" id="sSup"><span class="k">Supply</span><span class="v" id="hSup">0</span><span class="meter"><i id="hSupBar"></i></span><span class="sub" id="hFlow"></span></div>
+  </div>
+</header>
+<div class="layout">
+  <section>
+    <div class="intel">
+      <span>Enemy factions <b id="iFoes"></b></span>
+      <span>Next wave <b id="iNext"></b></span>
+      <span>Difficulty <b id="iDiff"></b></span>
+      <span>Weather <b id="iWx"></b> <span class="wxd" id="iWxD"></span></span>
+      <span>Director <b id="iDir"></b></span>
+      <span>Resistance <span id="iRes"></span></span>
+    </div>
+    <div class="rpbar" id="rpBar" hidden><span id="rpTxt">Replay</span><span class="rpb"><button id="rpPlay">Pause</button><button id="rpSpeed">Speed 2x</button><button id="rpNext">Next wave</button><button id="rpRestart">Restart</button><button id="rpExit" class="primary">Exit replay</button></span></div>
+    <div class="alerts"><div class="alert" id="aBoss" hidden></div><div class="alert dir" id="aDir" hidden></div></div>
+    <div class="boardwrap" id="boardwrap">
+      <div class="scroller"><canvas id="cv" width="800" height="480" aria-label="Game board"></canvas></div>
+      <div class="over" id="perkOv" role="dialog" aria-labelledby="perkTitle" hidden>
+        <h2 id="perkTitle">Choose a perk</h2>
+        <p id="perkTxt">Pick one upgrade for the rest of this run. The next wave starts after you choose.</p>
+        <div class="perkgrid" id="perkList"></div>
+        <div class="ob" id="evBtns" hidden></div>
+        <div class="ob" id="skipRow" hidden><button id="bSkip" class="alt">Skip this reward</button></div>
+      </div>
+      <div class="over" id="over" role="dialog" aria-labelledby="overTitle" hidden>
+        <h2 id="overTitle">Run over</h2>
+        <p class="stats" id="overStats">Your base was overrun.</p>
+        <p class="best" id="overBest"></p>
+        <div class="ob"><button id="bRetry" class="primary">Restart this run</button><button id="bAgain" class="alt">New run…</button><button id="bWatch" class="alt">Watch replay</button></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="bWave" class="primary">Start wave 1</button>
+      <button id="bPause" aria-pressed="false">Pause<kbd>P</kbd></button>
+      <label class="chk"><input type="checkbox" id="auto"> Auto-start next wave</label>
+      <button id="bSpeed">Speed 1x<kbd>F</kbd></button>
+      <button id="bMode" aria-pressed="false">Sell mode off<kbd>S</kbd></button>
+      <button id="bNet" aria-pressed="false">Network view<kbd>N</kbd></button>
+      <button id="bNewRun" aria-pressed="false" title="Opens the run setup. Press twice, so a stray click can't end your run.">New run</button>
+    </div>
+    <div class="status" id="tip"></div>
+    <div class="status" id="msg" role="status"></div>
+    <details class="card" id="facCard" open><summary id="facName">Faction</summary><div id="facBody" style="margin-top:8px"></div></details>
+  </section>
+  <aside class="side">
+    <div class="card"><h2>Build</h2><div id="picker"></div></div>
+    <div class="card"><h2>Selected</h2><div id="up"></div></div>
+    <div class="card" id="perkCard" hidden><h2>Perks</h2><ul id="perkUl"></ul></div>
+    <details class="card help"><summary>How to play</summary>
+      <p class="small" style="margin-top:10px"><button id="bGuide2">Open the full guide</button></p><ul>
+      <li>Pick something in Build, then click a free tile. Click a tower or relay to see its status, upgrade it or sell it. Each tower picks branch A or B, then can upgrade that branch two more times (A1 to A3 or B1 to B3).</li>
+      <li>Towers need ammo. Link them to a depot (the square) with relays. A relay link carries 60 ammo/s, a Conduit 150/s, and a Refinery adds supply (max 2 per depot).</li>
+      <li>Network view colors links by load, from green (light) to red (full).</li>
+      <li>Enemies adapt to the damage types you rely on, so mix your damage. Tanks and bosses attack towers, raiders attack relays.</li>
+      <li>Terrain: &#9650; high ground boosts towers and relays, $ caches pay each wave, green path tiles slow enemies. Corroded enemies take more shock; slowed enemies take more fire.</li>
+      <li>Between waves the game is frozen: supply, healing and upkeep only run during a wave. Pause stops everything, but you can still build. Auto-start begins the next wave 2 seconds after one is cleared.</li>
+      <li>You start with 3 towers: 2 attack towers with different damage types, plus 1 you pick. Every 3 waves choose a reward: a new tower blueprint or a perk. Perks stack: each copy adds a smaller upside but its full downside. Some waves bring an event with a deal to take or leave.</li>
+      <li>Every 10th wave ends with a boss. A warning appears 2 waves ahead with its ability, affixes and a counter. Weather changes after each boss.</li>
+      <li>With the director on, enemies send counters to your tactics for 2 waves at a time. The banner above the board says what and why.</li>
+      <li>Anything you build between waves can be sold back for its full price until the next wave starts; after that, selling returns 70%.</li>
+      <li>New run (press it twice) opens the run setup: faction, difficulty, map size, towers and director. Today's map there gives everyone the same map each day. Your best wave on each map, faction and mode is saved in this browser.</li>
+      <li>For bot authors: the simulation is available in the browser console as <code>SupplyLine.Sim</code>, with the game tables beside it.</li>
+      <li>Keys: Space starts a wave, P pauses, 1 to 9 pick towers, R picks a relay, S toggles sell mode, N the network view, F the speed, M moves the selected tower (Nomads), Esc clears the selection.</li>
+    </ul></details>
+  </aside>
+</div>
+</main>
+<div class="modal" id="guide" role="dialog" aria-modal="true" aria-labelledby="gTitle" hidden>
+  <div class="mbox">
+    <div class="mhead"><h2 id="gTitle">Guide</h2><button id="gClose">Close</button></div>
+    <div class="gtabs" id="gTabs" role="tablist" aria-label="Guide pages"></div>
+    <div class="gbody" id="gBody" role="tabpanel" tabindex="0"></div>
+  </div>
+</div>
+<div class="modal" id="setupM" role="dialog" aria-modal="true" aria-labelledby="sTitle" hidden>
+  <div class="mbox sbox">
+    <div class="mhead"><h2 id="sTitle">New run</h2><button id="sClose">Cancel</button></div>
+    <div class="gbody">
+      <div class="scols">
+        <div>
+      <div class="setup">
+        <label for="fac">Faction</label><select id="fac"><option value="ironclad">Ironclad (kinetic fortress)</option><option value="pyre">Pyre Order (fire and acid)</option><option value="storm">Stormcallers (shock and supply)</option><option value="nomads">Nomads (mobile skirmishers)</option><option value="chameleons">Chameleons (masters of adaptation)</option></select>
+        <label for="tmode">Towers</label><select id="tmode"><option value="draft">Draft: start with 3, unlock more</option><option value="all">All towers (sandbox)</option></select>
+        <label for="dir">Director</label><label class="chk"><input type="checkbox" id="dir" checked> Enemies counter your tactics</label>
+        <label for="diff">Difficulty</label><select id="diff"><option value="e">Easy: curvy path, more special tiles and depots</option><option value="m" selected>Medium</option><option value="h">Hard: straighter path, fewer special tiles and depots</option></select>
+        <label for="seed">Seed</label><input id="seed" inputmode="numeric">
+        <label for="mw">Width</label><input id="mw" type="number" min="10" max="50" value="20" inputmode="numeric">
+        <label for="mh">Height</label><input id="mh" type="number" min="6" max="30" value="12" inputmode="numeric">
+      </div>
+      <label for="code" style="display:block;margin-top:12px">Map code</label>
+      <div class="code"><input id="code" spellcheck="false" autocomplete="off" aria-describedby="codeHelp"><button id="bCopy">Copy</button><button id="bLink">Copy link</button><button id="bLoad">Load</button></div>
+      <p class="small muted" id="codeHelp" style="margin-top:6px">Size, difficulty and seed of the current map. Copy it to share, or paste one and press Load to play that map right away. Faction is not included.</p>
+        </div>
+        <div class="sfac"><h3 id="sFacName"></h3><div id="sFac"></div></div>
+      </div>
+      <div class="saved"><h3>Saved maps</h3><div class="code"><input id="smName" placeholder="Name for the current map (optional)" maxlength="40"><button id="bSaveMap">Save current map</button></div><ul class="maplist" id="mapList"></ul></div>
+      <div class="controls"><button id="bNew" class="primary">Start run</button><button id="bRand">Random seed</button><button id="bDaily">Today's map</button><button id="bVerify">Verify replay</button></div>
+      <p class="status muted" id="sMsg" role="status"></p>
+      <p class="small muted">Starting a run ends the current one; Cancel goes back to it. Depot count comes from difficulty and map size.</p>
+    </div>
+  </div>
+</div>
+<div class="modal" id="runsM" role="dialog" aria-modal="true" aria-labelledby="rTitle" hidden>
+  <div class="mbox"><div class="mhead"><h2 id="rTitle">My runs</h2><button id="rClose">Close</button></div><div class="gbody" id="rBody"></div></div>
+</div>
+<div class="modal" id="lbM" role="dialog" aria-modal="true" aria-labelledby="lTitle" hidden>
+  <div class="mbox"><div class="mhead"><h2 id="lTitle">Leaderboards</h2><button id="lClose">Close</button></div><div class="gbody" id="lBody"></div></div>
+</div>
+<div class="modal" id="authM" role="dialog" aria-modal="true" aria-labelledby="aTitle" hidden>
+  <div class="mbox abox"><div class="mhead"><h2 id="aTitle">Sign in</h2><button id="aClose">Close</button></div><div class="gbody" id="aBody"></div></div>
+</div>
+<input type="file" id="rpFile" accept=".json,application/json" hidden>
+<div class="dock" id="dock" aria-label="Build controls">
+  <div class="drow"><span id="dockTxt"></span><span class="dbtns"><button id="gPlace" class="primary" hidden>Place</button><button id="gCancel" hidden>Cancel</button><button id="dDetails" hidden>Upgrades</button><button id="dWave" class="primary">Start wave</button></span></div>
+  <div class="strip" id="strip"></div>
+</div>
+
+<!--CONFIG-->
+<script>/*SIM*/</script>
+
+<script>/*UI*/</script>
+<script>/*ONLINE*/</script>
+</body>
+</html>
