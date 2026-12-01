@@ -139,6 +139,26 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
 .gtable th,.gtable td{border-bottom:1px solid var(--line);padding:5px 10px 5px 0;text-align:left;vertical-align:top}
 .gtable th{font-weight:600;color:var(--muted)}
 .gwrap{overflow-x:auto}
+#startM{z-index:35} /* other popups (setup, guide, runs, sign-in) open on top of it and return to it when closed */
+.stbox{width:min(780px,100%)}
+.stbody{overflow-y:auto;flex:1;min-height:0}
+.sthead{padding:22px 24px 2px}
+.sthead h2{margin:0;font:700 2.1rem "Barlow Semi Condensed",system-ui,sans-serif;letter-spacing:.01em}
+.sthead p{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.stcards{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;padding:16px 24px}
+.stcard{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.stcard.daily{border-top:4px solid var(--accent)}
+.stcard p{margin:0}
+.sttop{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stcard h3{margin:0;font:600 1.35rem "Barlow Semi Condensed",system-ui,sans-serif}
+#stMap{width:100%;height:auto;display:block;border-radius:8px;background:var(--line)}
+.stfac{display:flex;align-items:center;gap:8px;font-size:.92rem}.stfac select{flex:1;min-width:0}
+.stlist{margin:0;padding-left:1.1em;color:var(--muted)}.stlist li{margin-bottom:3px}
+.stcard .go{width:100%;padding:10px 14px;font-size:1rem}
+.stcard .go.primary{margin-top:auto}
+.stcard #stNew{margin-top:auto}
+.stfoot{display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 20px}
+@media (max-width:640px){.stcards{grid-template-columns:1fr;padding:12px 16px}.sthead{padding:calc(16px + env(safe-area-inset-top,0px)) 16px 0}.sthead h2{font-size:1.8rem}#stMap,#stInfo{order:10}.stfoot{padding:0 16px calc(16px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:640px){.modal{padding:0}.mbox{border-radius:0;height:100%;border:0}.gbranches{grid-template-columns:1fr}.mhead{padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0}.gtabs,.gbody{padding-left:16px;padding-right:16px}}
 .chk{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;cursor:pointer}
 .chk input{width:17px;height:17px;accent-color:var(--accent);margin:0}
@@ -190,6 +210,9 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
 .rpbar[hidden]{display:none}.rpbar .rpb{display:flex;flex-wrap:wrap;gap:6px}.rpbar button{padding:5px 10px}
 .rtable{width:100%}.rtable td{white-space:nowrap}.rtable .acts{display:flex;gap:4px;flex-wrap:wrap}.rtable .acts button{padding:3px 8px;font-size:.84rem}
 .chip{display:inline-block;padding:0 7px;border-radius:10px;font-size:.78rem;border:1px solid var(--line)}.chip.ok{color:#2f8f4e;border-color:#2f8f4e}.chip.no{color:var(--enemy);border-color:var(--enemy)}
+.lkrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem;margin:4px 0}.lkrow button{padding:3px 10px;font-size:.82rem}.lkrow button[aria-pressed="true"]{border-color:var(--enemy);color:var(--enemy)}
+.links{margin-top:8px}
+#projCard summary{font-weight:700}.prow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.prow:first-child{border-top:0}.prow button{white-space:nowrap;flex:none}
 .rtable .why{font-size:.75rem;color:var(--muted,inherit);opacity:.85;max-width:16em;white-space:normal;margin-top:2px}
 .abox{width:min(440px,100%)}.abox .gbody button{display:block;width:100%;margin:0 0 8px;padding:10px;font-weight:600}
 .saved{margin-top:14px}.saved h3{margin:0 0 6px}.maplist{list-style:none;margin:8px 0 0;padding:0;max-height:180px;overflow:auto}
@@ -289,20 +312,21 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
   <aside class="side">
     <div class="card"><h2>Build</h2><div id="picker"></div></div>
     <div class="card"><h2>Selected</h2><div id="up"></div></div>
+    <details class="card" id="projCard"><summary>Projects</summary><p class="small muted" style="margin:8px 0 2px">Run-wide upgrades to save for. Each level costs more than the last.</p><div id="projList"></div></details>
     <div class="card" id="perkCard" hidden><h2>Perks</h2><ul id="perkUl"></ul></div>
     <details class="card help"><summary>How to play</summary>
       <p class="small" style="margin-top:10px"><button id="bGuide2">Open the full guide</button></p><ul>
-      <li>Pick something in Build, then click a free tile. Click a tower or relay to see its status, upgrade it or sell it. Each tower picks branch A or B, then can upgrade that branch two more times (A1 to A3 or B1 to B3).</li>
-      <li>Towers need ammo. Link them to a depot (the square) with relays. A relay link carries 60 ammo/s, a Conduit 150/s, and a Refinery adds supply (max 2 per depot).</li>
+      <li>Pick something in Build, then click a free tile. Click a tower or relay to see its status, upgrade it or sell it. Each tower picks branch A or B, then can upgrade that branch three more times (A1 to A4 or B1 to B4); each tier costs much more. Projects are run-wide upgrades for the late game.</li>
+      <li>Towers need ammo. Link them to a depot (the square) with relays. Each depot, and each Refinery (max 2 per depot), keeps its own supply. A relay carries 60 ammo/s, a Conduit 150/s. Ammo goes around full links, and you can block a link from a relay's panel.</li>
       <li>Network view colors links by load, from green (light) to red (full).</li>
       <li>Enemies adapt to the damage types you rely on, so mix your damage. Tanks and bosses attack towers, raiders attack relays.</li>
       <li>Terrain: &#9650; high ground boosts towers and relays, $ caches pay each wave, green path tiles slow enemies. Corroded enemies take more shock; slowed enemies take more fire.</li>
       <li>Between waves the game is frozen: supply, healing and upkeep only run during a wave. Pause stops everything, but you can still build. Auto-start begins the next wave 2 seconds after one is cleared.</li>
-      <li>You start with 3 towers: 2 attack towers with different damage types, plus 1 you pick. Every 3 waves choose a reward: a new tower blueprint or a perk. Perks stack: each copy adds a smaller upside but its full downside. Some waves bring an event with a deal to take or leave.</li>
-      <li>Every 10th wave ends with a boss. A warning appears 2 waves ahead with its ability, affixes and a counter. Weather changes after each boss.</li>
+      <li>You start with 3 towers: 2 attack towers with different damage types, plus 1 you pick. Every 3 waves choose a reward: a new tower blueprint or a perk. Perks have no downsides and stack: each extra copy adds a smaller bonus. Some waves bring an event with a deal to take or leave.</li>
+      <li>Every 10th wave ends with a boss. A warning appears 2 waves ahead with its ability, affixes and a counter. Each map has one weather for the whole run.</li>
       <li>With the director on, enemies send counters to your tactics for 2 waves at a time. The banner above the board says what and why.</li>
       <li>Anything you build between waves can be sold back for its full price until the next wave starts; after that, selling returns 70%.</li>
-      <li>New run (press it twice) opens the run setup: faction, difficulty, map size, towers and director. Today's map there gives everyone the same map each day. Your best wave on each map, faction and mode is saved in this browser.</li>
+      <li>When the page opens you choose today's daily challenge or a new run. Later, New run (press it twice) opens the run setup: faction, difficulty, map size, towers and director. Today's map there gives everyone the same map each day, and the same picks always bring the same offers on a map. Your best wave on each map, faction and mode is saved in this browser.</li>
       <li>For bot authors: the simulation is available in the browser console as <code>SupplyLine.Sim</code>, with the game tables beside it.</li>
       <li>Keys: Space starts a wave, P pauses, 1 to 9 pick towers, R picks a relay, S toggles sell mode, N the network view, F the speed, M moves the selected tower (Nomads), Esc clears the selection.</li>
     </ul></details>
@@ -316,6 +340,33 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
     <div class="gbody" id="gBody" role="tabpanel" tabindex="0"></div>
   </div>
 </div>
+<div class="modal" id="startM" role="dialog" aria-modal="true" aria-labelledby="stTitle" hidden>
+  <div class="mbox stbox">
+    <div class="stbody">
+      <div class="sthead"><h2 id="stTitle">Supply Line</h2><p>Hold the line against enemies that adapt to how you fight, and keep your towers supplied, or they fall silent.</p></div>
+      <div class="stcards">
+        <section class="stcard daily" aria-labelledby="stDailyT">
+          <div class="sttop"><h3 id="stDailyT">Daily challenge</h3><span class="chip" id="stDay"></span></div>
+          <p class="small muted">One map for everyone today. The same picks bring the same offers, so runs compare fairly and public replays show you how others played it.</p>
+          <canvas id="stMap" aria-label="Today's map"></canvas>
+          <p class="small" id="stInfo"></p>
+          <p class="small" id="stBest"></p>
+          <label class="stfac">Faction <select id="stFac"></select></label>
+          <p class="small muted" id="stSet"></p>
+          <button class="primary go" id="stDaily">Play today's map</button>
+          <button class="go" id="stBoard" hidden>Today's leaderboard</button>
+        </section>
+        <section class="stcard" aria-labelledby="stNewT">
+          <div class="sttop"><h3 id="stNewT">New run</h3></div>
+          <p class="small muted">Choose the faction, difficulty, map size, tower mode and director yourself, or load a map from a code someone shared.</p>
+          <ul class="small stlist"><li>Random or chosen seed</li><li>Draft towers or the full set</li><li>Director on or off</li><li>Your saved maps</li></ul>
+          <button class="go" id="stNew">Set up a run</button>
+        </section>
+      </div>
+      <div class="stfoot"><button id="stGuide">How to play</button><button id="stRuns">My runs</button><button id="stSign" hidden>Sign in</button></div>
+    </div>
+  </div>
+</div>
 <div class="modal" id="setupM" role="dialog" aria-modal="true" aria-labelledby="sTitle" hidden>
   <div class="mbox sbox">
     <div class="mhead"><h2 id="sTitle">New run</h2><button id="sClose">Cancel</button></div>
@@ -323,7 +374,7 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
       <div class="scols">
         <div>
       <div class="setup">
-        <label for="fac">Faction</label><select id="fac"><option value="ironclad">Ironclad (kinetic fortress)</option><option value="pyre">Pyre Order (fire and acid)</option><option value="storm">Stormcallers (shock and supply)</option><option value="nomads">Nomads (mobile skirmishers)</option><option value="chameleons">Chameleons (masters of adaptation)</option></select>
+        <label for="fac">Faction</label><select id="fac"><option value="standard" selected>Standard (no bonuses or drawbacks)</option><option value="ironclad">Ironclad (kinetic fortress)</option><option value="pyre">Pyre Order (fire and acid)</option><option value="storm">Stormcallers (shock and supply)</option><option value="nomads">Nomads (scavenging skirmishers)</option><option value="chameleons">Chameleons (masters of adaptation)</option></select>
         <label for="tmode">Towers</label><select id="tmode"><option value="draft">Draft: start with 3, unlock more</option><option value="all">All towers (sandbox)</option></select>
         <label for="dir">Director</label><label class="chk"><input type="checkbox" id="dir" checked> Enemies counter your tactics</label>
         <label for="diff">Difficulty</label><select id="diff"><option value="e">Easy: curvy path, more special tiles and depots</option><option value="m" selected>Medium</option><option value="h">Hard: straighter path, fewer special tiles and depots</option></select>

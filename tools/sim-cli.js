@@ -15,7 +15,7 @@ const brief=()=>{const s=game.s;return{tick:s.tick,phase:s.phase,wave:s.wave,cas
 const stepOnce=a=>{game.step(a||[]);for(const e of game.s.events)if(e.k==='reject')rejects.push(e.why);};
 const out=(full)=>({ok:true,state:full?game.observe():brief()});
 const H={
-  new:c=>{game=new S.Sim((c.seed>>>0)||0,{w:c.w||20,h:c.h||12,fac:c.fac||'ironclad',diff:c.diff||'m',draft:c.draft!==false,dir:!!c.dir});rejects=[];
+  new:c=>{game=new S.Sim((c.seed>>>0)||0,{w:c.w||20,h:c.h||12,fac:c.fac||'standard',diff:c.diff||'m',draft:c.draft!==false,dir:!!c.dir});rejects=[];
     return{ok:true,version:S.SIM_VERSION,code:S.mapCodeOf(game.s),state:game.observe()};},
   daily:c=>H.new({...c,seed:S.dailySeed(c.day),w:20,h:12,diff:'m'}),
   step:c=>{need();const n=Math.max(1,Math.min(1e6,c.ticks|0||1));stepOnce(c.actions);for(let i=1;i<n&&game.s.phase!=='over';i++)stepOnce();return out(c.full);},
@@ -25,7 +25,7 @@ const H={
   observe:()=>{need();return{ok:true,state:game.observe()};},
   replay:()=>{need();return{ok:true,replay:S.recordOf(game)};},
   check:c=>{const r=S.checkReplay(c.replay);delete r.sim;return{ok:true,result:r};},
-  tables:()=>({ok:true,version:S.SIM_VERSION,towers:S.TOWERS,upgrades:S.UPG,relayUpgrades:S.RUPG,enemies:S.ENEMIES,factions:S.FACTIONS,perks:Object.fromEntries(Object.entries(S.PERKS).map(([k,p])=>[k,{n:p.n,cat:p.cat,d:p.d}])),
+  tables:()=>({ok:true,version:S.SIM_VERSION,towers:S.TOWERS,upgrades:S.UPG,relayUpgrades:S.RUPG,projects:S.PROJECTS,enemies:S.ENEMIES,factions:S.FACTIONS,perks:Object.fromEntries(Object.entries(S.PERKS).map(([k,p])=>[k,{n:p.n,cat:p.cat,d:p.d}])),
     bosses:S.BOSSES,affixes:S.AFFIX,weather:S.WEATHER,events:S.EVENTS,director:S.DIRECTOR}),
   quit:()=>{process.exit(0);}};
 const rl=readline.createInterface({input:process.stdin});

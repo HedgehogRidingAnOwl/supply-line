@@ -91,7 +91,7 @@ The publishable key is made to be public. All it can do is what the database's s
 
 `publicByDefault: true` means new runs start out with public replays. Players can untick that per run in **My runs**, and can change their own default there.
 
-Commit the change. Pages updates within a couple of minutes. Do a hard refresh (Ctrl+Shift+R, or Cmd+Shift+R on a Mac), and **Sign in** and **Leaderboards** should appear in the header.
+Commit the change. Pages updates within a couple of minutes. Do a hard refresh (Ctrl+Shift+R, or Cmd+Shift+R on a Mac). The start screen should now show **Sign in** in its bottom row and a **Today's leaderboard** button. Once you're playing, both are in the header too.
 
 ## 6. Turn on the run checker
 
@@ -103,16 +103,16 @@ Uploaded runs show up on the leaderboards only after the checker re-plays them. 
    - Name `SUPABASE_SERVICE_KEY`, value: the secret key.
 
    The secret key bypasses all the security rules, which is why it lives only here. GitHub keeps secrets hidden, even from logs.
-3. Open the **Actions** tab. If GitHub asks whether to enable workflows, say yes. Click **Verify runs** in the list on the left, then **Run workflow > Run workflow**. After about 30 seconds you should get a green tick. Open the run to see "Checked 0 runs, 0 verified."
+3. Open the **Actions** tab. If GitHub asks whether to enable workflows, say yes. Click **Verify runs** in the list on the left, then **Run workflow > Run workflow**. After about 30 seconds you should get a green tick. Open the run to see "Checked 0 runs, 0 verified." If you get a red cross instead, open the run: the **Annotations** box says what to fix.
 
 From now on it runs by itself. GitHub's scheduled runs are best effort, so a check can occasionally take 15–20 minutes instead of 10.
 
 ## 7. Test the whole thing
 
-1. Open the site and click **Sign in > Discord**. Authorize the app. You should land back in the game, signed in, with your Discord name in the header. Click your name to change the name shown on the leaderboards.
+1. Open the site. The start screen offers today's daily challenge or a new run; click **Sign in** in its bottom row, then **Discord**. Authorize the app. You should land back in the game, signed in, with your Discord name in the header. Click your name to change the name shown on the leaderboards.
 2. Start a run and play until it ends (losing quickly is fine). Open **My runs**: the run is on your account, marked **waiting for check**.
 3. Go to **Actions > Verify runs > Run workflow** (or wait up to 10 minutes). Close and reopen **My runs**: the run now says **checked**, and it shows up under **Leaderboards > This map**.
-4. Open **New run > Today's map**, play it, and check that it appears under **Leaderboards > Today's map** after the next check.
+4. Reload the page, click **Play today's map** on the start screen, play it, and check that it appears under **Leaderboards > Today's map** after the next check.
 5. In **My runs**, click **Copy link** on a public run and open the link in a private window. The replay should play without signing in.
 6. Still in the private window, play a short run as a guest, then sign in. **My runs** should offer **Upload 1 run from this device**.
 
@@ -136,7 +136,7 @@ If anything misbehaves, see [Troubleshooting](#troubleshooting) below.
 | Discord says the redirect URI is invalid | The redirect in the Discord portal must exactly match Supabase's callback URL, ending in `/auth/v1/callback`. |
 | "Provider is not enabled" or "Unsupported provider" | Turn the provider on under **Authentication > Sign In / Providers** and click **Save**. |
 | Sign-in works but lands on the wrong page, or not signed in | Check **Site URL** and **Redirect URLs** in step 4, including the trailing `/**`. |
-| Runs stay at **waiting for check** | Open the latest **Verify runs** run in the Actions tab. A 401 or 403 error means the secret is wrong: check the names `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`, and that you used the *secret* key, not the publishable one. If there are no recent runs, the workflow may be disabled (see above). |
+| Runs stay at **waiting for check**, or **Verify runs** fails | Open the latest **Verify runs** run in the Actions tab. Its **Annotations** box says what's wrong in plain words: a missing or wrong secret, the publishable key used instead of the secret key, a wrong URL, a paused project, or a database that needs `schema.sql` run again. If there are no recent runs, the workflow may be disabled (see above). |
 | A run says **failed check** | **My runs** shows the reason under the status. The usual one after an update is a rule change without a `SIM_VERSION` bump. |
 | "relation does not exist" or "permission denied" errors in the browser console | `schema.sql` didn't run completely. Run the whole file again in the SQL Editor. |
 

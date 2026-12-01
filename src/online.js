@@ -20,7 +20,8 @@ async function onlineInit(){
     if(location.hash&&/access_token|error_description/.test(location.hash))try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
     let q=null;try{q=new URLSearchParams(location.search);}catch(e){}
     if(q&&q.get("replay"))openSharedReplay(q.get("replay"));
-  }catch(e){console.warn("Supply Line online features unavailable:",e);ONLINE.sb=null;updAcct();say("Online features are unavailable right now. You can keep playing as a guest.");}}
+  }catch(e){console.warn("Supply Line online features unavailable:",e);ONLINE.sb=null;updAcct();say("Online features are unavailable right now. You can keep playing as a guest.");
+    if(/[?&]replay=/.test(location.search)&&!RP&&typeof openStart==="function")openStart();}}
 async function setUser(u){const was=ONLINE.user&&ONLINE.user.id;ONLINE.user=u||null;
   if((u&&u.id)===was)return;ONLINE.profile=null;
   if(u){Object.assign(MAPS,{list:acctMaps.list,add:acctMaps.add,remove:acctMaps.remove,where:()=>"in your account"});
@@ -81,8 +82,9 @@ function onlineRunsSection(B,local){if(!ONLINE.cfg)return;
     else box.appendChild(el("p","muted","No runs in your account yet. Runs upload automatically while you're signed in."));});}
 async function watchServerRun(id,label){if(!ONLINE.sb)return false;const {data,error}=await ONLINE.sb.from("runs").select("replay,map_code,profiles(display_name)").eq("id",id).single();
   if(error||!data){say("That replay isn't public, or it no longer exists.");return false;}
+  const v=data.replay&&String(data.replay.v);if(v&&v!==SIM_VERSION&&/^[0-9A-Za-z._-]{1,20}$/.test(v)){say("Opening this replay on the game version it was recorded on…");location.href=versionUrl(v)+"?replay="+id;return true;}
   return startReplay(data.replay,label||("a run by "+(data.profiles&&data.profiles.display_name||"a player")+" on "+data.map_code));}
-function openSharedReplay(id){if(!/^\d+$/.test(id)){say("That replay link isn't valid.");return;}watchServerRun(+id);}
+async function openSharedReplay(id){let ok=false;if(!/^\d+$/.test(id))say("That replay link isn't valid.");else{try{ok=await watchServerRun(+id);}catch(e){}}if(!ok&&typeof openStart==="function")openStart();}
 /* leaderboards */
 function boardFilters(){const live=RP?RP.live:sim;return ONLINE.boardF||(ONLINE.boardF={draft:live.s.draft,dir:live.s.dir,fac:""});}
 async function fetchBoard(f){let q=ONLINE.sb.from("board").select("id,user_id,display_name,fac,draft,dir,wave,kills,public,created_at,map_code,daily").eq("sim_version",SIM_VERSION).eq("draft",f.draft).eq("dir",f.dir);

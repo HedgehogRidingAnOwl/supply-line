@@ -119,8 +119,13 @@ create view public.board as
   where r.status = 'verified';
 grant select on public.board to anon, authenticated;
 
--- ---------- table access for the website (row-level security above still decides which rows) ----------
-grant usage on schema public to anon, authenticated;
+-- ---------- table access (row-level security above still decides which rows) ----------
+-- Supabase no longer gives its API roles access to new tables automatically (new projects since May 2026, all projects
+-- since October 2026), so every role the game uses is granted here explicitly.
+grant usage on schema public to anon, authenticated, service_role;
+-- the run checker (GitHub Actions, secret key = service_role) reads pending runs and marks them checked
+grant select, update on public.runs to service_role;
+-- the website
 grant select on public.profiles to anon, authenticated;
 grant select on public.runs to anon, authenticated;
 grant insert, delete on public.runs to authenticated;

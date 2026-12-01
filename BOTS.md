@@ -24,7 +24,7 @@ Start the process with `node tools/sim-cli.js`. It loads the newest `sim/sim-v*.
 
 | Command | What it does |
 |---|---|
-| `{"cmd":"new","seed":42,"fac":"storm","w":20,"h":12,"diff":"m","draft":true,"dir":false}` | Starts a run. All fields except `cmd` are optional. Defaults are seed 0, ironclad, a 20×12 map, medium difficulty, draft on, director off. Replies with `version`, the map `code` and the full `state`. |
+| `{"cmd":"new","seed":42,"fac":"storm","w":20,"h":12,"diff":"m","draft":true,"dir":false}` | Starts a run. All fields except `cmd` are optional. Defaults are seed 0, the Standard faction (no bonuses), a 20×12 map, medium difficulty, draft on, director off. Replies with `version`, the map `code` and the full `state`. |
 | `{"cmd":"daily","day":"2026-11-30","fac":"pyre"}` | Starts that day's daily map, the same map the website uses. |
 | `{"cmd":"step","actions":[...],"ticks":1}` | Applies the actions, then advances `ticks` ticks (default 1). Replies with a short state. |
 | `{"cmd":"act","actions":[...]}` | Applies the actions without advancing time, like a player acting while the game is paused. |
@@ -32,7 +32,7 @@ Start the process with `node tools/sim-cli.js`. It loads the newest `sim/sim-v*.
 | `{"cmd":"observe"}` | Returns the full state. |
 | `{"cmd":"replay"}` | Returns the replay record of the run so far. Save it as a `.json` file to watch it in the game. |
 | `{"cmd":"check","replay":{...}}` | Re-plays a replay record and reports the wave, phase, hp, kills and bosses it really reaches. The leaderboards use the same check. |
-| `{"cmd":"tables"}` | Returns the game data: towers, upgrades, relay upgrades, enemies, factions, perks, bosses, boss affixes, weather, events and director counters. |
+| `{"cmd":"tables"}` | Returns the game data: towers, upgrades, relay upgrades, enemies, factions, perks, projects, bosses, boss affixes, weather, events and director counters. |
 | `{"cmd":"quit"}` | Exits. |
 
 Add `"full": true` to `step`, `act` or `until` to get the full state back instead of the short one.
@@ -63,10 +63,11 @@ Every 10th wave is a boss. `bossNext` warns you a wave or two ahead with the bos
 |---|---|
 | Place a tower | `{"t":"place","x":5,"y":3,"tower":"autogun"}`. The tower must be in `avail`. |
 | Place a relay | `{"t":"relay","x":6,"y":3}` |
-| Upgrade | `{"t":"upgrade","x":5,"y":3,"b":"A"}`. `b` is `"A"` or `"B"`. A tower commits to one branch, up to tier 3. Relays take one upgrade. |
+| Upgrade | `{"t":"upgrade","x":5,"y":3,"b":"A"}`. `b` is `"A"` or `"B"`. A tower commits to one branch, up to tier 4. Relays take one upgrade: `A` Refinery (its own supply source, at most 2 per depot) or `B` Conduit. |
 | Sell | `{"t":"sell","x":5,"y":3}` |
 | Set the damage type a decoy fakes | `{"t":"decoy","x":5,"y":3,"k":"fire"}`. `k` is `kinetic`, `fire`, `shock` or `acid`. |
-| Move (Nomads only, build phase) | `{"t":"move","x":5,"y":3,"tx":7,"ty":2}` |
+| Buy a project level | `{"t":"project","k":"kinetic"}`. Run-wide upgrades; each level costs more (`tables` has the list; at most 10 levels). |
+| Block or unblock a supply link | `{"t":"block","x":5,"y":3,"tx":7,"ty":2}` between two depots/relays in link range. Blocking it again reopens it. |
 | Take or skip an offer | `{"t":"perk","k":"bounty"}`, `{"t":"perk","k":"skip"}` |
 | Answer an event | `{"t":"event","c":"yes"}` |
 | Start the next wave | `{"t":"startWave"}` |
@@ -75,8 +76,9 @@ Coordinates are whole tiles, with `0,0` at the top left. Towers can't go on the 
 
 ## Things worth knowing
 
-- **Supply.** Towers only fire while they have ammo, and ammo flows from the depots (`state.depots`) through relays. A tower is supplied when it is within about 3.6 tiles of a depot or of a relay that is itself linked back to a depot (squared distance ≤ 13; high ground extends it). `observe` shows each tower's `on` and `ammo`.
+- **Supply.** Towers only fire while they have ammo. Every depot (`state.depots`, stock in `state.dst`) and every relay upgraded to a Refinery (stock in the relay's `st`) keeps its own supply. Nodes link when they are within about 3.6 tiles (squared distance ≤ 13; high ground extends it), unless the link is in `state.blk`. Each tick a tower draws from the nearest source that has supply, along the shortest route whose relays still have room (a relay passes 2 ammo per tick, a Conduit 5, more with Logistics), so full links and empty sources are routed around. `observe` shows each tower's `on` (linked), `ammo` and `lim` (1 = every route is full, 2 = every reachable source is empty).
 - **Adaptation.** `res` is how much the enemy currently resists each damage type (kinetic, fire, shock, acid). It grows with the damage you deal, so mixing damage types pays off.
+- **Offers and weather are fixed by the map.** The run's weather, perk and blueprint offers, the between-wave events and the black market's pick come from their own random stream, keyed to the map and the wave. The weather lasts the whole run. On the same map, the same picks always bring the same offers, whatever you build and whether the director is on. So you can plan a seed's unlock path and test builds against it. Wave makeup, the director's counters and the raid's coin flip still depend on how the run goes.
 - **Prices** depend on your faction and perks. `tables` gives base costs. If a placement comes back in `rejects` as "Not enough cash.", the real price was higher.
 - **Full state** (`observe`) is the simulation's own state object. Fields can change between game versions. `sim_version` changes whenever the rules change, and old versions stay in `sim/` so old replays keep working.
 

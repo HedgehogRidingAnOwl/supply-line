@@ -84,7 +84,7 @@ def play(game, start):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=None)
-    ap.add_argument("--fac", default="ironclad")
+    ap.add_argument("--fac", default="standard")
     ap.add_argument("--daily", default=None, help="play the daily map for this date, YYYY-MM-DD")
     ap.add_argument("--out", default="supplyline-bot-replay.json")
     a = ap.parse_args()
