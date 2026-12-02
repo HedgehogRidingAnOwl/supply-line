@@ -5,7 +5,7 @@ This takes about 30–45 minutes. The steps below use `YOUR-NAME` for your GitHu
 When you're done:
 
 - the game is at `https://YOUR-NAME.github.io/supply-line/`;
-- players can sign in with Discord (and optionally GitHub) or play as guests;
+- players can sign in with Discord or play as guests. Discord only shares each player's account ID with the game: no email, username or picture;
 - signed-in players' runs are saved to their account, and their replays can be made public and shared by link;
 - leaderboards for each map and for the daily map fill up as runs pass the check.
 
@@ -19,6 +19,8 @@ Supabase project URL: https://xxxxxxxx.supabase.co
 Publishable key:      sb_publishable_...     (public, goes in config.js)
 Secret key:           sb_secret_...          (private, GitHub secrets only)
 Supabase callback:    https://xxxxxxxx.supabase.co/auth/v1/callback
+Discord client ID:    1234567890...           (GitHub secrets)
+Discord client secret: ...                    (private, GitHub secrets only)
 ```
 
 ---
@@ -45,25 +47,29 @@ Supabase callback:    https://xxxxxxxx.supabase.co/auth/v1/callback
 3. **Create the tables.** In the left sidebar, open **SQL Editor** and start a new query. Open `supabase/schema.sql` from the folder, copy **all** of it, paste it in and click **Run**. Supabase may warn that the query contains destructive operations: these are `drop ... if exists` lines that make the script safe to re-run, so confirm. You should see "Success. No rows returned." Running it again later is safe and won't delete any data.
 4. **Copy the URL and the public key.** Click **Connect** at the top of the project page. It shows the **Project URL** (`https://xxxxxxxx.supabase.co`) and the **publishable key** (`sb_publishable_...`). Copy both into your notes. Every key is also listed under **Project Settings > API Keys**. If your project shows the older **anon** key (a long `eyJ...` string) instead, that works too.
 
-## 3. Add Discord sign-in
+## 3. Create the Discord app
 
-1. In Supabase, go to **Authentication > Sign In / Providers**, expand **Discord**, and copy the **Callback URL**. It looks like `https://xxxxxxxx.supabase.co/auth/v1/callback`. Leave this tab open.
-2. In a new tab, go to the [Discord Developer Portal](https://discord.com/developers/applications) and click **New Application**. Name it `Supply Line`; players see this name on the "Authorize" screen. Accept the terms and click **Create**. Optionally, add an app icon under **General Information**.
+Supply Line signs players in through Discord but only asks Discord for an account ID. Supabase's built-in Discord option always asks for the player's email (and gets their username and picture too), so the game uses its own Discord setup instead, which a workflow creates in step 6. **Leave Discord switched off in Supabase's provider list.**
+
+1. Your Supabase callback URL is your project URL followed by `/auth/v1/callback`, like `https://xxxxxxxx.supabase.co/auth/v1/callback`. You can also copy it from **Authentication > Sign In / Providers** in Supabase, under any provider. Note it down.
+2. Go to the [Discord Developer Portal](https://discord.com/developers/applications) and click **New Application**. Name it `Supply Line`; players see this name on Discord's "Authorize" screen. Accept the terms and click **Create**. Optionally, add an app icon under **General Information**.
 3. In the left panel, click **OAuth2**.
    - Under **Redirects**, click **Add Redirect**, paste the Supabase callback URL and click **Save Changes**.
-   - Copy the **Client ID**.
+   - Copy the **Client ID** into your notes.
    - Click **Reset Secret** to get the **Client Secret** and copy it right away, because Discord only shows it once. If you lose it, just reset it again.
-4. Back in Supabase, still in the **Discord** provider: switch **Enable Sign in with Discord** on, paste the **Client ID** and **Client Secret**, and click **Save**.
 
-### Optional: GitHub sign-in (free, about 5 minutes)
+Nothing else changes in the Discord portal. You don't need a bot, and you don't pick scopes there: the sign-in request asks only for `openid`, which gives the account ID.
 
-1. In Supabase, go to **Authentication > Sign In / Providers**, expand **GitHub** and copy its callback URL. It's the same URL as Discord's.
-2. On GitHub, go to **Settings > Developer settings > OAuth Apps > New OAuth App**. Set **Application name** to `Supply Line`, **Homepage URL** to your Pages URL, and **Authorization callback URL** to the Supabase callback URL. Click **Register application**.
-3. Copy the **Client ID**, click **Generate a new client secret** and copy that too.
-4. In Supabase, enable **GitHub**, paste both values and click **Save**.
-5. In step 5 below, use `providers: ["discord", "github"]`.
+### Optional: GitHub sign-in
 
-Google sign-in works the same way on the game's side, also for free, but setting it up takes longer. It needs a Google Cloud project and an OAuth consent screen. Supabase's Google guide covers it. Once it's enabled, add `"google"` to `providers`.
+GitHub sign-in is free to add, but Supabase's GitHub option always reads the player's email address, so Supply Line would then store emails for those players. Skip it if you want to keep that out. To add it anyway:
+
+1. On GitHub, go to **Settings > Developer settings > OAuth Apps > New OAuth App**. Set **Application name** to `Supply Line`, **Homepage URL** to your Pages URL, and **Authorization callback URL** to the Supabase callback URL. Click **Register application**.
+2. Copy the **Client ID**, click **Generate a new client secret** and copy that too.
+3. In Supabase, go to **Authentication > Sign In / Providers**, enable **GitHub**, paste both values and click **Save**.
+4. In step 5 below, use `providers: ["custom:discord", "github"]`.
+
+Google works the same way on the game's side (`"google"`), and also shares the player's email. Setting it up takes longer, because it needs a Google Cloud project and an OAuth consent screen; Supabase's Google guide covers it.
 
 ## 4. Tell Supabase where the game lives
 
@@ -82,7 +88,7 @@ Edit `config.js`, either on GitHub (open the file and click the pencil icon) or 
 window.SL_CONFIG = {
   supabaseUrl: "https://xxxxxxxx.supabase.co",
   supabaseAnonKey: "sb_publishable_...",
-  providers: ["discord"],
+  providers: ["custom:discord"],
   publicByDefault: true
 };
 ```
@@ -91,25 +97,28 @@ The publishable key is made to be public. All it can do is what the database's s
 
 `publicByDefault: true` means new runs start out with public replays. Players can untick that per run in **My runs**, and can change their own default there.
 
-Commit the change. Pages updates within a couple of minutes. Do a hard refresh (Ctrl+Shift+R, or Cmd+Shift+R on a Mac). The start screen should now show **Sign in** in its bottom row and a **Today's leaderboard** button. Once you're playing, both are in the header too.
+Commit the change. Pages updates within a couple of minutes. Do a hard refresh (Ctrl+Shift+R, or Cmd+Shift+R on a Mac). The start screen should now show **Sign in** in its bottom row and a **Today's leaderboard** button. Once you're playing, both are in the header too (under Menu on a phone).
 
-## 6. Turn on the run checker
+## 6. Add the GitHub secrets and run the setup workflows
 
-Uploaded runs show up on the leaderboards only after the checker re-plays them. It runs on GitHub Actions every 10 minutes and needs the secret key.
+Two workflows in the repository need private values: **Set up Discord sign-in** (run once) and **Verify runs** (the run checker, which runs every 10 minutes and re-plays uploaded runs so they can appear on the leaderboards).
 
 1. In Supabase, open **Project Settings > API Keys** and copy a **secret key** (`sb_secret_...`). If none is listed, create one. If your project has the older keys, the **service_role** key works too.
-2. In your GitHub repository, go to **Settings > Secrets and variables > Actions > New repository secret** and add two secrets:
-   - Name `SUPABASE_URL`, value: your project URL.
-   - Name `SUPABASE_SERVICE_KEY`, value: the secret key.
+2. In your GitHub repository, go to **Settings > Secrets and variables > Actions**. Stay on the **Secrets** tab and use **New repository secret** to add four secrets, with exactly these names:
+   - `SUPABASE_URL`: your project URL.
+   - `SUPABASE_SERVICE_KEY`: the secret key.
+   - `DISCORD_CLIENT_ID`: the Discord client ID.
+   - `DISCORD_CLIENT_SECRET`: the Discord client secret.
 
    The secret key bypasses all the security rules, which is why it lives only here. GitHub keeps secrets hidden, even from logs.
-3. Open the **Actions** tab. If GitHub asks whether to enable workflows, say yes. Click **Verify runs** in the list on the left, then **Run workflow > Run workflow**. After about 30 seconds you should get a green tick. Open the run to see "Checked 0 runs, 0 verified." If you get a red cross instead, open the run: the **Annotations** box says what to fix.
+3. Open the **Actions** tab. If GitHub asks whether to enable workflows, say yes. Click **Set up Discord sign-in** in the list on the left, then **Run workflow > Run workflow**. After about 30 seconds you should get a green tick. Open the run and the **Create or update the Discord provider** step: it should say `scopes: openid` and `sign in without an email allowed: yes`. If you get a red cross, the **Annotations** box says what to fix. Running it again later is safe; it updates the settings, for example after you reset the Discord secret.
+4. Click **Verify runs**, then **Run workflow > Run workflow**. You should get a green tick, and the run should say "Checked 0 runs, 0 verified." A red cross comes with an explanation under **Annotations**.
 
-From now on it runs by itself. GitHub's scheduled runs are best effort, so a check can occasionally take 15–20 minutes instead of 10.
+From now on the checker runs by itself. GitHub's scheduled runs are best effort, so a check can occasionally take 15–20 minutes instead of 10.
 
 ## 7. Test the whole thing
 
-1. Open the site. The start screen offers today's daily challenge or a new run; click **Sign in** in its bottom row, then **Discord**. Authorize the app. You should land back in the game, signed in, with your Discord name in the header. Click your name to change the name shown on the leaderboards.
+1. Open the site. The start screen offers today's daily challenge or a new run; click **Sign in** in its bottom row, then **Discord**. Discord's authorize screen should not mention your email. Authorize the app. You should land back in the game, signed in as **Player-** and four characters. Click that name in the header to pick the name shown on the leaderboards.
 2. Start a run and play until it ends (losing quickly is fine). Open **My runs**: the run is on your account, marked **waiting for check**.
 3. Go to **Actions > Verify runs > Run workflow** (or wait up to 10 minutes). Close and reopen **My runs**: the run now says **checked**, and it shows up under **Leaderboards > This map**.
 4. Reload the page, click **Play today's map** on the start screen, play it, and check that it appears under **Leaderboards > Today's map** after the next check.
@@ -126,6 +135,7 @@ If anything misbehaves, see [Troubleshooting](#troubleshooting) below.
 - **GitHub turns off the checker after 60 quiet days.** In public repositories, GitHub disables scheduled workflows when the repository has had no activity for 60 days. Any push counts as activity. If runs stay at "waiting for check", go to **Actions > Verify runs** and click **Enable workflow**.
 - **Updating the game.** Edit `src/`, run `node tools/build.js` and push. **Bump `SIM_VERSION` in `src/sim.js` whenever you change how a run plays out**: any numbers, enemies, towers, perks or waves. The README explains why. Each bump starts fresh leaderboards and keeps the old version playable at `/v/<old version>/` so old replays still work.
 - **Moderation.** In Supabase's **Table Editor**, you can rename a player in `profiles` or delete a run in `runs`. Each player can upload at most 60 runs an hour.
+- **What the game stores about players.** For each signed-in player: the name they chose, their runs (settings, replay, result) and their saved maps. Sign-in itself stores their Discord account ID and nothing else from Discord. Supabase's sign-in system also keeps its own records, such as the IP address and browser of each sign-in session; the game never reads or shows them. To remove a player completely, delete them under **Authentication > Users**: their profile, runs and saved maps go with them.
 - **Custom domain (optional, costs a domain).** In GitHub, use **Settings > Pages > Custom domain**, then update **Site URL** and **Redirect URLs** in Supabase to the new address. The Discord settings don't change, because Discord only talks to Supabase.
 
 ## Troubleshooting
@@ -134,7 +144,9 @@ If anything misbehaves, see [Troubleshooting](#troubleshooting) below.
 |---|---|
 | No **Sign in** button | `config.js` isn't filled in, or the old copy is cached. Check the file on GitHub, then hard refresh. Pages can take a few minutes to update. |
 | Discord says the redirect URI is invalid | The redirect in the Discord portal must exactly match Supabase's callback URL, ending in `/auth/v1/callback`. |
-| "Provider is not enabled" or "Unsupported provider" | Turn the provider on under **Authentication > Sign In / Providers** and click **Save**. |
+| "Unsupported provider" or "Provider is not enabled" for Discord | Run **Actions > Set up Discord sign-in** (step 6), and check that `config.js` says `providers: ["custom:discord"]`. For GitHub or Google, turn the provider on under **Authentication > Sign In / Providers**. |
+| **Set up Discord sign-in** fails | Open the run: the **Annotations** box says what's wrong, such as a missing secret, the client ID and secret swapped, or the publishable key used instead of the secret key. |
+| Discord asks for your email | `config.js` still says `"discord"`, which is Supabase's built-in Discord option. Change it to `"custom:discord"`, and switch Discord off under **Authentication > Sign In / Providers**. |
 | Sign-in works but lands on the wrong page, or not signed in | Check **Site URL** and **Redirect URLs** in step 4, including the trailing `/**`. |
 | Runs stay at **waiting for check**, or **Verify runs** fails | Open the latest **Verify runs** run in the Actions tab. Its **Annotations** box says what's wrong in plain words: a missing or wrong secret, the publishable key used instead of the secret key, a wrong URL, a paused project, or a database that needs `schema.sql` run again. If there are no recent runs, the workflow may be disabled (see above). |
 | A run says **failed check** | **My runs** shows the reason under the status. The usual one after an update is a rule change without a `SIM_VERSION` bump. |

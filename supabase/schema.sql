@@ -2,12 +2,13 @@
 -- It is safe to run again; it only creates what is missing and replaces functions, triggers, policies and the view.
 
 -- ---------- profiles: one row per signed-in player, created automatically on first sign-in ----------
+-- Nothing is copied from the sign-in provider: every player starts as Player-xxxx and picks the name shown on leaderboards.
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
   display_name text not null default 'Player' check (char_length(display_name) between 1 and 24),
-  avatar_url text,
   created_at timestamptz not null default now()
 );
+alter table public.profiles drop column if exists avatar_url; -- earlier versions stored the sign-in picture here; it was never shown
 alter table public.profiles enable row level security;
 drop policy if exists "profiles are readable by everyone" on public.profiles;
 create policy "profiles are readable by everyone" on public.profiles for select using (true);
@@ -18,12 +19,8 @@ grant update (display_name) on public.profiles to authenticated;
 
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare nm text := left(coalesce(nullif(new.raw_user_meta_data->'custom_claims'->>'global_name', ''),
-                                 nullif(new.raw_user_meta_data->>'full_name', ''),
-                                 nullif(new.raw_user_meta_data->>'name', ''),
-                                 nullif(new.raw_user_meta_data->>'user_name', ''), 'Player'), 24);
 begin
-  insert into public.profiles (id, display_name, avatar_url) values (new.id, nm, new.raw_user_meta_data->>'avatar_url')
+  insert into public.profiles (id, display_name) values (new.id, 'Player-' || left(replace(new.id::text, '-', ''), 4))
   on conflict (id) do nothing;
   return new;
 exception when others then
@@ -33,9 +30,8 @@ end; $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
 -- players who signed in before this file was run still get a profile
-insert into public.profiles (id, display_name, avatar_url)
-select u.id, left(coalesce(nullif(u.raw_user_meta_data->'custom_claims'->>'global_name', ''), nullif(u.raw_user_meta_data->>'full_name', ''), nullif(u.raw_user_meta_data->>'name', ''), nullif(u.raw_user_meta_data->>'user_name', ''), 'Player'), 24), u.raw_user_meta_data->>'avatar_url'
-from auth.users u on conflict (id) do nothing;
+insert into public.profiles (id, display_name)
+select u.id, 'Player-' || left(replace(u.id::text, '-', ''), 4) from auth.users u on conflict (id) do nothing;
 
 -- ---------- runs: every uploaded run with its replay; the checker fills in status, wave and reason ----------
 create table if not exists public.runs (
@@ -124,6 +120,13 @@ grant select on public.board to anon, authenticated;
 -- since October 2026), so every role the game uses is granted here explicitly.
 grant usage on schema public to anon, authenticated, service_role;
 -- the run checker (GitHub Actions, secret key = service_role) reads pending runs and marks them checked
+grant select, update on public.runs to service_role;
+-- the website
+grant select on public.profiles to anon, authenticated;
+grant select on public.runs to anon, authenticated;
+grant insert, delete on public.runs to authenticated;
+grant select, insert, update, delete on public.saved_maps to authenticated;
+e_role) reads pending runs and marks them checked
 grant select, update on public.runs to service_role;
 -- the website
 grant select on public.profiles to anon, authenticated;

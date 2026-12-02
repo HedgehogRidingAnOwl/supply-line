@@ -5,7 +5,51 @@ let sim,pending,mode="build",pick="autogun",sel=null,moving=null,speed=1,hover=n
 function newRun(seed){closeStart();if(RP)stopReplay(true);if(sim)saveRun(sim);sim=new Sim(seed>>>0,{w:mapW,h:mapH,fac:$("fac").value,diff:$("diff").value,draft:$("tmode").value!=="all",dir:$("dir").checked});savePrefs();moving=null;pending=[];shots=[];fx=[];leakT=-1e9;acc=0;sel=null;for(const k in aimOf)delete aimOf[k];autoT=0;setPause(false);sim._day=today();
   sizeBoard();ghost=null;$("seed").value=sim.s.seed;$("code").value=mapCode();say(wxLine());}
 function wxLine(){const Wd=WEATHER[sim.s.weather]||WEATHER.clear;return"Weather this run: "+Wd.n+". "+Wd.d;}
-function sizeBoard(){SC=Math.min(2,Math.max(1,3600/(sim.s.w*CELL)));cv.width=Math.round(sim.s.w*CELL*SC);cv.height=Math.round(sim.s.h*CELL*SC);$("boardwrap").style.setProperty("--cols",sim.s.w);cv.style.maxWidth=$("boardwrap").style.maxWidth=Math.round(sim.s.w*CELL*1.6)+"px";}
+function sizeBoard(){SC=Math.min(2,Math.max(1,3600/(sim.s.w*CELL)));cv.width=Math.round(sim.s.w*CELL*SC);cv.height=Math.round(sim.s.h*CELL*SC);$("boardwrap").style.setProperty("--cols",sim.s.w);cv.style.maxWidth=$("boardwrap").style.maxWidth=Math.round(sim.s.w*CELL*1.6)+"px";fitBoard();}
+/* ===== LAYOUT: on wide screens the board takes whatever height is left, so the board, the inspector and the build bar fit without scrolling ===== */
+const NARROW=()=>innerWidth<980;
+function fitBoard(){const wrap=$("boardwrap"),col=$("boardcol");if(!sim)return;
+  if(NARROW()){if(wrap.style.width)wrap.style.width="";return;}
+  const ar=cv.width/cv.height,cap=Math.round(sim.s.w*CELL*1.6),h=col.clientHeight-$("tip").offsetHeight-4,w=Math.max(200,Math.floor(Math.min(col.clientWidth,cap,h*ar))),v=w+"px";
+  if(wrap.style.width!==v)wrap.style.width=v;}
+function holdHeights(){const lock=!NARROW()&&sim&&sim.s.phase==="wave"; // during a wave the strips above the board only grow, so the board never shifts under the pointer mid-wave
+  for(const e of[$("intel"),$("alerts")]){if(!lock){if(e.style.minHeight)e.style.minHeight="";e._h=0;continue;}const h=e.offsetHeight;if(h>(e._h||0)){e._h=h;e.style.minHeight=h+"px";}}}
+if(window.ResizeObserver){new ResizeObserver(()=>fitBoard()).observe($("boardcol"));new ResizeObserver(()=>holdHeights()).observe($("intel"));new ResizeObserver(()=>holdHeights()).observe($("alerts"));
+  new ResizeObserver(()=>document.documentElement.style.setProperty("--dockH",$("dock").offsetHeight+"px")).observe($("dock"));}
+addEventListener("resize",()=>{fitBoard();if(innerWidth>=1240)closeMenu();}); // from 1240px wide the page buttons sit in the header, not the menu
+/* inspector tabs */
+const TABS={sel:["tSel","pSel"],proj:["tProj","pProj"],perks:["tPerks","pPerks"],info:["tInfo","pInfo"]};let tabNow="sel";
+function setTab(k,focus){tabNow=k;for(const q in TABS){const[t,pn]=TABS[q],on=q===k;$(t).setAttribute("aria-selected",on);$(t).tabIndex=on?0:-1;$(pn).hidden=!on;}if(focus)$(TABS[k][0]).focus();}
+for(const q in TABS)$(TABS[q][0]).onclick=()=>setTab(q);
+document.querySelector(".tabs").addEventListener("keydown",e=>{const ks=Object.keys(TABS),i=ks.indexOf(tabNow);
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();e.stopPropagation();setTab(ks[(i+(e.key==="ArrowRight"?1:ks.length-1))%ks.length],true);}});
+/* the menu button (narrow screens) */
+function closeMenu(){$("menuW").classList.remove("open");$("bMenu").setAttribute("aria-expanded","false");}
+$("bMenu").onclick=e=>{e.stopPropagation();const o=$("menuW").classList.toggle("open");$("bMenu").setAttribute("aria-expanded",o);};
+document.addEventListener("click",e=>{if(!$("menuW").classList.contains("open"))return;const b=e.target.closest&&e.target.closest("button");
+  if(!e.target.closest("#menuW"))closeMenu();else if(b&&b.id!=="bNewRun")setTimeout(closeMenu,0);}); // New run needs a second press, so its menu stays open
+/* fullscreen */
+{const B=$("bFull"),D=document,fsEl=()=>D.fullscreenElement||D.webkitFullscreenElement;B.hidden=!(D.fullscreenEnabled||D.webkitFullscreenEnabled);
+  const lab=()=>{const on=!!fsEl();B.textContent=on?"Exit fullscreen":"Fullscreen";B.setAttribute("aria-pressed",on);};
+  B.onclick=()=>{const no=()=>say("Fullscreen isn't available here.");try{const E=D.documentElement,r=fsEl()?(D.exitFullscreen||D.webkitExitFullscreen).call(D):(E.requestFullscreen||E.webkitRequestFullscreen).call(E);if(r&&r.catch)r.catch(no);}catch(e){no();}};
+  D.addEventListener("fullscreenchange",lab);D.addEventListener("webkitfullscreenchange",lab);lab();}
+/* the selected panel above the build bar on narrow screens: status, the next upgrade, Sell and Details */
+let sheetKey="",sheetBtns=[];
+function updSheet(s,t){const S=$("sheet"),on=!!t&&NARROW()&&!RP;if(S.hidden===on){S.hidden=!on;$("dock").classList.toggle("selmode",on);}if(!on){sheetKey="";return;}
+  const isR=!t.type,key=t.x+","+t.y+","+(t.type||"relay")+","+t.up+","+t.tier;
+  if(sheetKey!==key){sheetKey=key;S.innerHTML="";sheetBtns=[];
+    const hd=el("div","shd"),nm=el("div"),x=el("button","selx","×");hd.appendChild(iconFor(isR?"relay":t.type,t.up,isR?null:t.type==="decoy"?t.dt:eff(t).type));
+    nm.appendChild(el("strong",null,isR?(t.up?RUPG[t.up].n:"Relay"):TOWERS[t.type].name+(t.up?" "+t.up+t.tier:"")));const st=el("div","muted");nm.appendChild(st);S._st=st;hd.appendChild(nm);
+    x.setAttribute("aria-label","Deselect");x.onclick=deselect;hd.appendChild(x);S.appendChild(hd);
+    const A=el("div","sacts"),add=(label,tier,cost,b,u)=>{const bt=el("button","primary");bt.appendChild(el("b",null,label));bt.appendChild(el("small",null,(tier?tier+" · ":"")+cost+" cash"));bt.dataset.c=cost;if(u)bt.dataset.u=u;bt.onclick=()=>pending.push({t:"upgrade",x:t.x,y:t.y,b});A.appendChild(bt);sheetBtns.push(bt);return bt;};
+    if(isR){if(!t.up)for(const b of["A","B"])add(RUPG[b].n,null,RUPG[b].cost,b);}
+    else if(!t.up){for(const b of["A","B"]){const L=UPG[t.type][b],bt=add(L[0].n,b+"1",upCost(s,t.type,L[0]),b);if(FACTIONS[s.fac].lockUp.includes(t.type+"."+b))bt.dataset.l="1";}}
+    else{const u=nextTier(t,t.up);if(u)add(u.n,t.up+(t.tier+1),upCost(s,t.type,u),t.up,t.tier===3?t.type+"."+t.up:null);}
+    const sb=el("button","sell");sb.onclick=()=>{pending.push({t:"sell",x:t.x,y:t.y});sel=null;};A.appendChild(sb);S._sell=sb;
+    const db=el("button",null,"Details");db.onclick=()=>{setTab("sel");$("side").scrollIntoView({behavior:"smooth",block:"start"});};A.appendChild(db);S.appendChild(A);}
+  const stx=isR?rtip(s,t):(q=>q[0].charAt(0).toUpperCase()+q[0].slice(1)+": "+q[1])(tstat(s,t));if(S._st.textContent!==stx)S._st.textContent=stx;
+  for(const b of sheetBtns){const tk=!!b.dataset.u&&s.towers.some(o=>o!==t&&o.type+"."+o.up===b.dataset.u&&o.tier>=4);b.disabled=s.cash<+b.dataset.c||b.dataset.l==="1"||tk;}
+  const sv="Sell "+refundOf(s,t);if(S._sell.textContent!==sv)S._sell.textContent=sv;}
 const PREF="supplyline-prefs";
 function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify({fac:$("fac").value,tmode:$("tmode").value,dir:$("dir").checked}));}catch(e){}}
 function loadPrefs(){try{const p=JSON.parse(localStorage.getItem(PREF)||"{}");for(const id of["fac","tmode"])if(p[id]&&[...$(id).options].some(o=>o.value===p[id]))$(id).value=p[id];if(typeof p.dir==="boolean")$("dir").checked=p.dir;}catch(e){}}
@@ -24,7 +68,9 @@ function autopilot(dt){const s=sim.s; // takes a random reward and says yes to e
   else{const key=s.event.k+":"+s.wave;pending.push({t:"event",c:pilotEv===key?"no":"yes"});pilotEv=key;}}
 function setPause(v){paused=v;const b=$("bPause");b.setAttribute("aria-pressed",v);b.innerHTML=(v?"Resume":"Pause")+"<kbd>P</kbd>";}
 const autoOn=()=>$("auto").checked||pilotOn(),pilotOn=()=>$("pilot").checked;const LW=()=>cv.width/SC,LH=()=>cv.height/SC; // logical board size; the canvas backs it at SC pixels per unit so it stays sharp when scaled up
-function say(t){msg=t;$("msg").textContent=t;const m=$("sMsg");if(m&&!$("setupM").hidden)m.textContent=t;}
+let msgTimer=0;
+function say(t){msg=t;const M=$("msg");M.textContent=t;M.classList.remove("fade");clearTimeout(msgTimer);if(t)msgTimer=setTimeout(()=>M.classList.add("fade"),6000); // shown over the board, fading after 6 seconds
+  const m=$("sMsg");if(m&&!$("setupM").hidden)m.textContent=t;}
 function colors(){const c=getComputedStyle(document.documentElement),g=n=>c.getPropertyValue(n).trim();
   return{cell:g("--cell"),path:g("--path"),tower:g("--tower"),enemy:g("--enemy"),fg:g("--fg"),line:g("--line"),
   muted:g("--muted"),accent:g("--accent"),kinetic:g("--kinetic"),fire:g("--fire"),shock:g("--shock"),acid:g("--acid")};}
@@ -46,8 +92,6 @@ cv.addEventListener("click",ev=>{const[x,y]=cellAt(ev);
 cv.addEventListener("mousemove",ev=>{if(!ghost)hover=cellAt(ev);});
 cv.addEventListener("mouseleave",()=>{if(!ghost)hover=null;});
 $("gPlace").onclick=placeGhost;$("gCancel").onclick=clearGhost;
-$("dWave").onclick=()=>pending.push({t:"startWave"});
-$("dDetails").onclick=()=>{$("up").parentElement.scrollIntoView({behavior:"smooth",block:"start"});};
 $("bWave").onclick=()=>pending.push({t:"startWave"});
 function toggleMode(){mode=mode==="build"?"sell":"build";if(mode==="sell")sel=null;$("bMode").setAttribute("aria-pressed",mode==="sell");$("bMode").innerHTML="Sell mode "+(mode==="sell"?"on":"off")+"<kbd>S</kbd>";}
 function cycleSpeed(){speed=speed===1?2:speed===2?4:1;$("bSpeed").innerHTML="Speed "+speed+"x<kbd>F</kbd>";}
@@ -58,6 +102,7 @@ $("bNew").onclick=()=>{readSize();const v=formSeed();newRun(v!==null?v:rseed());
 $("bNet").onclick=toggleNet;
 $("bAgain").onclick=()=>openSetup(true);
 $("bSkip").onclick=()=>pending.push({t:"perk",k:"skip"});
+$("bReroll").onclick=()=>pending.push({t:"reroll"});
 $("bRetry").onclick=()=>{syncForm();newRun(sim.s.seed);say("Restarted the same run.");};
 /* ===== RUN SETUP POPUP: opened by New run (pressed twice) or from the run-over screen; nothing changes until Start run ===== */
 const rseed=()=>(Math.random()*4294967296)>>>0;
@@ -105,7 +150,7 @@ function previewNet(s,C,px){ // while placing: draw the links the new tower or r
     near.forEach(n=>ln(n,depth.has(n)));tw.forEach(t=>ln(t,up));
     ptxt="Relay here: "+(up?"linked to the supply network":"NOT linked to a supply source (no linked node in range)")+"; reaches "+tw.length+" tower"+(tw.length===1?"":"s")+(up?" ("+tw.filter(t=>!t.on).length+" currently unlinked)":"")+".";
   }else{
-    const near=nodes.filter(n=>d2(n)<=lr(n)),linked=near.filter(n=>depth.has(n));
+    const near=nodes.filter(n=>d2(n)<=lr(n)&&feeds(n)),linked=near.filter(n=>depth.has(n)); // a Conduit in range doesn't count: towers can't draw from one
     near.forEach(n=>ln(n,depth.has(n)));
     let best=1e9;for(const n of depth)best=Math.min(best,Math.sqrt(d2(n)));
     ptxt=(moving?"Move the "+TOWERS[pk].name+" here: ":TOWERS[pk].name+" here: ")+(linked.length?"linked to supply via "+linked.length+" node"+(linked.length===1?"":"s"):near.length?"only in range of an isolated relay, not linked to a supply source":"NO link; nearest connected node is "+best.toFixed(1)+" tiles away, build a relay between")+".";
@@ -124,7 +169,7 @@ function tstat(s,t){const c=eff(t),rr=rng(t),why=t.lim===1?"every route to a sou
   const hit=s.enemies.some(e=>{const p=posOf(s,e),dx=t.x*1000-p[0],dy=t.y*1000-p[1];return dx*dx+dy*dy<=rr*rr;});
   return hit?["firing","enemy in range, ammo "+t.ammo+"/"+capOf(t)+(c.decoy?", posing as "+t.dt:"")]:["idle","no enemy in range, ammo "+t.ammo+"/"+capOf(t)+(c.decoy?", posing as "+t.dt:"")];}
 function rtip(s,r){const T=netOf(s),on=T.dp.has(r);
-  return"Relay"+(r.up?" ("+RUPG[r.up].n+")":"")+": "+(on?"carrying "+(r.lds||0)+" of "+rcap(r,s)*30+" ammo per s":"NOT linked to a depot or refinery")+(r.up==="A"?"; its own store holds "+(r.st||0)+" of "+REFCAP+" and refills 30 per s":"")+"; HP "+r.hp+"/"+rmax(r)+".";}
+  return"Relay"+(r.up?" ("+RUPG[r.up].n+")":"")+": "+(on?"carrying "+(r.lds||0)+" of "+rcap(r,s)*30+" ammo per s":"NOT linked to a depot or refinery")+(r.up==="A"?"; its own store holds "+(r.st||0)+" of "+REFCAP+" and refills 30 per s":"")+(r.up==="B"?"; links depots and relays only, towers can't draw from it":"")+"; HP "+r.hp+"/"+rmax(r)+".";}
 function drawNet(s,C,px){ // supply graph: links colored by the ammo they carried in the last second against what they can carry; sources by how empty they are; blocked links in red
   const cc=v=>px(v)+CELL/2,ph=performance.now()/700%1,T=netOf(s),E=s.els||{};
   const col=f=>"hsl("+Math.round(120*(1-Math.min(1,f)))+",70%,48%)",stn=n=>srcOf(n)&&n.dep?1-stockOf(s,n)/srcCap(s,n):Math.min(1,(n.lds||0)/(rcap(n,s)*30)),lcap=(a,b)=>Math.min(a.dep?1e9:rcap(a,s),b.dep?1e9:rcap(b,s))*30;
@@ -139,7 +184,7 @@ function drawNet(s,C,px){ // supply graph: links colored by the ammo they carrie
     line(a,b,ok,ld>0,ok?ld/lcap(a,b):0);}
   for(const t of s.towers){const at=attach(T,t);
     if(at)line(at,t,t.hp>0,t.ammo<capOf(t),t.lim?1:stn(at));
-    else for(const n of T.nodes)if(!T.dp.has(n)&&(t.x-n.x)**2+(t.y-n.y)**2<=lr(n))line(n,t,false);}
+    else for(const n of T.nodes)if(!T.dp.has(n)&&feeds(n)&&(t.x-n.x)**2+(t.y-n.y)**2<=lr(n))line(n,t,false);}
   ctx.font="600 11px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
   for(const n of T.nodes){const ok=T.dp.has(n);ctx.fillStyle=ok?col(stn(n)):"#8b949e";ctx.beginPath();ctx.arc(cc(n.x),cc(n.y),7,0,6.283);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();
     if(ok){const lab=n.dep?stockOf(s,n)+"/"+srcCap(s,n):(n.lds||0)+"/"+rcap(n,s)*30+(n.up==="A"?" · "+stockOf(s,n)+"/"+REFCAP:"");ctx.fillStyle="#fff";ctx.fillText(lab,cc(n.x),cc(n.y)-15);}}
@@ -147,24 +192,24 @@ function drawNet(s,C,px){ // supply graph: links colored by the ammo they carrie
   for(let i=0;i<5;i++){ctx.fillStyle=col(i/4);ctx.fillRect(48+i*20,LH()-21,18,12);}
   ctx.fillStyle="#fff";ctx.fillText("light to full (ammo/s used of capacity); depots: stock; red X = blocked; grey dashed = unlinked",154,LH()-14);ctx.textBaseline="alphabetic";}
 function fc(s){const c={};for(const k of s.next)c[k]=(c[k]||0)+1;return Object.keys(c).map(k=>c[k]+" "+k).join(", ");}
-const GROUPS=[["Attack",["autogun","flame","arc","acid","mortar"]],["Support",["repair","beacon","rig","decoy"]],["Network",["relay"]]],ORDER=GROUPS.flatMap(g=>g[1]).filter(k=>k!=="relay"),pickBtns={};
+const GROUPS=[["Attack",["autogun","flame","arc","acid","mortar"]],["Support",["repair","beacon","rig","decoy"]],["Network",["relay"]]],ORDER=GROUPS.flatMap(g=>g[1]).filter(k=>k!=="relay");
 const DMG=["kinetic","fire","shock","acid"],swc=ty=>"var(--"+(DMG.includes(ty)?ty:"tower")+")";
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
-const stripBtns={};
+const stripBtns={},pickBtns=stripBtns;let hoverTip=null; // the build bar's buttons; hoverTip: what the build-bar button under the mouse is
 function setPick(k,keepMode){const s=sim.s;if(!k)return;
   if(k!=="relay"&&!s.avail.includes(k)){if(!keepMode)say(FACTIONS[s.fac].lock.includes(k)?FACTIONS[s.fac].n+" cannot build the "+TOWERS[k].name+".":"You don't have the "+TOWERS[k].name+" blueprint yet. New blueprints are offered every 3 waves.");return;}
-  pick=k;moving=null;if(!keepMode&&mode!=="build")toggleMode();for(const q in pickBtns){pickBtns[q].setAttribute("aria-pressed",q===k);stripBtns[q].setAttribute("aria-pressed",q===k);}}
+  pick=k;moving=null;if(!keepMode&&mode!=="build")toggleMode();for(const q in stripBtns)stripBtns[q].setAttribute("aria-pressed",q===k);}
 function updPick(){const s=sim.s,F=FACTIONS[s.fac];
-  for(const k in pickBtns){const b=pickBtns[k],lock=k!=="relay"&&F.lock.includes(k),na=k!=="relay"&&!lock&&!s.avail.includes(k),c=k==="relay"?relayCost(s):costOf(s,k),txt=lock?"locked by faction":na?"no blueprint":c+" cash";
-    if(b._t!==txt){b._t=txt;b._c.textContent=txt;}b.disabled=lock||na;const cls=!lock&&!na&&s.cash<c?"poor":"";if(b.className!==cls)b.className=cls;
-    const sb=stripBtns[k],st=lock?"locked":String(c);if(sb._t!==st){sb._t=st;sb._c.textContent=st;}sb.disabled=lock||na;sb.hidden=lock||na;if(sb.className!==cls)sb.className=cls;}
+  for(const k in stripBtns){const sb=stripBtns[k],lock=k!=="relay"&&F.lock.includes(k),na=k!=="relay"&&!lock&&!s.avail.includes(k),c=k==="relay"?relayCost(s):costOf(s,k); // towers you can't build: hidden if your faction can't, greyed out until you have the blueprint
+    const st=String(c);if(sb._t!==st){sb._t=st;sb._c.textContent=st;}sb.disabled=lock||na;sb.hidden=lock;const cls=(na?"na":"")+(!lock&&!na&&s.cash<c?"poor":"");if(sb.className!==cls)sb.className=cls;
+    const ti=sb._name+(lock?": your faction can't build it":na?": no blueprint yet (new ones are offered every 3 waves)":", "+c+" cash. "+sb._desc);if(sb.title!==ti)sb.title=ti;}
   if(pick!=="relay"&&!s.avail.includes(pick))setPick(ORDER.find(k=>s.avail.includes(k))||"relay",true);}
 let selStat=null,buyBtns=[],moveBtn=null,supEl=null,lkEl=null,liveEl=null;
 function deselect(){sel=null;moving=null;clearGhost();}
 const refund=t=>refundOf(sim.s,t);
 function updPanel(){const s=sim.s,P=$("up"),t=sel&&(s.towers.includes(sel)||s.relays.includes(sel))?sel:null,isR=t&&!t.type,key=t?t.x+","+t.y+","+(t.type||"relay")+","+t.up+","+t.tier+","+t.dt:"none";
   if(!t)sel=null;
-  if(P.dataset.k!==key){P.dataset.k=key;P.innerHTML="";buyBtns=[];selStat=null;moveBtn=null;supEl=null;lkEl=null;liveEl=null;
+  if(P.dataset.k!==key){if(t&&tabNow!=="sel")setTab("sel");P.dataset.k=key;P.innerHTML="";buyBtns=[];selStat=null;moveBtn=null;supEl=null;lkEl=null;liveEl=null;
     if(!t)P.appendChild(el("p","small muted","Click a tower or relay on the map to see its status, upgrades and sell value."));
     else{const hd=el("div","selhead"),sw=iconFor(isR?"relay":t.type,t.up,isR?null:t.type==="decoy"?t.dt:eff(t).type),nm=el("div"),cap=x=>x.charAt(0).toUpperCase()+x.slice(1)+".";
       nm.appendChild(el("strong",null,isR?"Relay":TOWERS[t.type].name));
@@ -176,9 +221,10 @@ function updPanel(){const s=sim.s,P=$("up"),t=sel&&(s.towers.includes(sel)||s.re
       const card=(label,u,b,lk,path)=>{const o=el("div","opt"),row=el("div","row"),uc=isR?u.cost:upCost(s,t.type,u);row.appendChild(el("strong",null,label+": "+u.n));row.appendChild(el("span","muted",uc+" cash"));o.appendChild(row);
         o.appendChild(el("p",null,cap(u.d||"")));if(path)o.appendChild(el("p","path",path));
         const bt=el("button",null,lk?"Locked by faction":"Buy "+u.n);bt.dataset.c=uc;bt.dataset.l=lk?"1":"0";bt.dataset.n=u.n;bt.onclick=()=>pending.push({t:"upgrade",x:t.x,y:t.y,b});o.appendChild(bt);buyBtns.push(bt);return o;};
-      if(isR){if(!t.up){P.appendChild(el("p","small muted","Choose one upgrade. The choice is permanent."));const g=el("div","upg");for(const b of["A","B"])g.appendChild(card(b,RUPG[b],b,false));P.appendChild(g);}
+      if(isR){if(!t.up){P.appendChild(el("p","small muted","Choose one upgrade. The choice is permanent."));const g=el("div","upg");for(const b of["A","B"]){let path;if(b==="B"){const T=netOf(s),cut=s.towers.filter(o=>{const A=inReach(T,o).map(i=>T.nodes[i]);return A.length===1&&A[0]===t;}).length; // towers that would be left with no supply
+          path=cut?"Towers can't draw from a Conduit: "+cut+" tower"+(cut===1?"":"s")+" next to it would lose supply.":"Towers can't draw from a Conduit; it only links depots and relays.";}g.appendChild(card(b,RUPG[b],b,false,path));}P.appendChild(g);}
         else P.appendChild(el("p","small muted",cap(RUPG[t.up].d)));}
-      else if(!t.up){P.appendChild(el("p","small muted","Choose a branch. Each has 4 tiers, each much pricier than the last, and the choice is permanent. Each tier 4 upgrade is unique: you can have one of each."));const g=el("div","upg");
+      else if(!t.up){P.appendChild(el("p","small muted","Pick a branch; the choice is permanent. Each has 4 tiers, each much pricier than the last, and you can own one of each tier 4."));const g=el("div","upg");
         for(const b of["A","B"]){const L=UPG[t.type][b];g.appendChild(card(b+"1",L[0],b,FACTIONS[s.fac].lockUp.includes(t.type+"."+b),"Then "+L[1].n+", "+L[2].n+" and "+L[3].n+"."));}P.appendChild(g);}
       else{P.appendChild(el("p","small muted",cap(tierOf(t).d)));const u=nextTier(t,t.up);
         if(u){const g=el("div","upg"),c=card(t.up+(t.tier+1),u,t.up,false,t.tier+1<4?"Then "+UPG[t.type][t.up].slice(t.tier+1).map(u=>u.n).join(", then ")+".":"Final tier. You can only have one "+u.n+".");g.appendChild(c);P.appendChild(g);
@@ -201,7 +247,7 @@ function updPanel(){const s=sim.s,P=$("up"),t=sel&&(s.towers.includes(sel)||s.re
     if(L.length)supEl.appendChild(el("li","suphead","Support on this "+(isR?"relay":"tower")+":"));for(const b of L){const li=el("li");const d=el("i","supdot");d.style.background=b.k==="fort"?"var(--accent)":b.k==="high"?"var(--muted)":SUPCOL[b.k];li.appendChild(d);li.appendChild(document.createTextNode(b.txt.charAt(0).toUpperCase()+b.txt.slice(1)+"."));supEl.appendChild(li);}}}
   if(liveEl&&liveEl._d&&liveEl.isConnected){liveEl._d=0;const h=liveEl.offsetHeight;if(h>(liveEl._h||0)){liveEl._h=h;liveEl.style.minHeight=h+"px";}}} // the status area only grows while the same thing is selected, so the cards below it stay put
 const projBtns=[],PNOW={kinetic:l=>"+"+12*l+"% kinetic damage",fire:l=>"+"+12*l+"% fire damage",shock:l=>"+"+12*l+"% shock damage",acid:l=>"+"+12*l+"% acid damage",tooling:l=>"+"+8*l+"% fire rate",
-  depot:l=>"+"+30*l+" supply/s and +"+60*l+" storage per depot",logistics:l=>"+"+30*l+" ammo/s per relay",plating:l=>"+"+25*l+"% max HP",walls:l=>"+"+4*l+" base HP so far"};
+  depot:l=>"+"+30*l+" supply/s and +"+60*l+" storage per depot",logistics:l=>"+"+30*l+" ammo/s per relay",intel:l=>l+" extra reroll"+(l===1?"":"s")+" bought",plating:l=>"+"+25*l+"% max HP",walls:l=>"+"+4*l+" base HP so far"};
 function updProj(s){const L=$("projList");if(!L)return;const k=Object.keys(PROJECTS).map(p=>PL(s,p)).join(); // run-wide projects: rebuilt when a level changes, buttons follow cash every frame
   if(L.dataset.k!==k){L.dataset.k=k;L.innerHTML="";projBtns.length=0;
     for(const p of Object.keys(PROJECTS)){const P=PROJECTS[p],lv=PL(s,p),done=lv>=PMAX,c=done?0:projCost(s,p),row=el("div","prow"),tx=el("div");
@@ -214,9 +260,9 @@ function updHud(s){setT("hCash",s.cash);setT("hHp",s.hp+" / 10");$("sHp").classN
   setT("hSup",s.pool+" / "+s.cap);$("hSupBar").style.width=Math.round(100*s.pool/Math.max(1,s.cap))+"%";
   setT("hFlow","+"+s.rin+" in, -"+s.rout+" out per s"+(s.nref?", "+s.nref+" refiner"+(s.nref===1?"y":"ies"):""));
   $("sSup").className="stat sup"+(s.pool===0&&s.rout>0?" warn":"");
-  setT("iDiff",DIFF[s.diff].n+", "+s.nd+(s.nd===1?" depot":" depots"));setT("iFoes",s.efac.slice(0,2).map(f=>EFAC[f].n).join(" and ")+(s.efac[2]?", then "+EFAC[s.efac[2]].n+" from wave 6":"")+(s.efac[3]?" and the "+EFAC[s.efac[3]].n+" from wave 18":""));{const N=$("iNext"),nk=fc(s)+(s.bossNext?s.bossNext.k:"");if(N.dataset.k!==nk){N.dataset.k=nk;N.innerHTML="";const cnt={};for(const k of s.next)cnt[k]=(cnt[k]||0)+1;
+  setT("iDiff",DIFF[s.diff].n+", "+s.nd+(s.nd===1?" depot":" depots"));setT("iFoes",s.efac.slice(0,2).map(f=>EFAC[f].n).join(" and ")+(s.efac[2]?", "+EFAC[s.efac[2]].n+" from wave 6":"")+(s.efac[3]?", "+EFAC[s.efac[3]].n+" from wave 18":""));{const N=$("iNext"),nk=fc(s)+(s.bossNext?s.bossNext.k:"");if(N.dataset.k!==nk){N.dataset.k=nk;N.innerHTML="";const cnt={};for(const k of s.next)cnt[k]=(cnt[k]||0)+1;
     for(const k in cnt){const bk=k==="boss"&&s.bossNext?s.bossNext.k:null,sp=el("span","ei");sp.title=bk?BOSSES[bk].n:k;sp.appendChild(enemyIcon(k,bk));sp.appendChild(el("span",null,cnt[k]+" "+(bk?BOSSES[bk].n.replace(/^The /,""):k)));N.appendChild(sp);}}}
-  {const Wd=WEATHER[s.weather]||WEATHER.clear;setT("iWx",Wd.n);setT("iWxD",s.weather==="clear"?"":"("+Wd.d+")");}
+  {const Wd=WEATHER[s.weather]||WEATHER.clear;setT("iWx",Wd.n);setT("iWxD",Wd.n+": "+Wd.d);const ws=$("iWxS");if(ws.title!==Wd.d)ws.title=Wd.d;}
   setT("iDir",s.dir?"on":"off");
   updAlerts(s);updFac(s);
   const R=$("iRes"),rk=DMG.map(k=>s.res[k]).join();
@@ -236,7 +282,7 @@ function showSummary(s){const L=s.stats.leaks,lk=Object.keys(L).sort((a,b)=>L[b]
   setT("overBest",s.wave>best?(best?"New best on this map, faction and mode! Previous: wave "+best+".":"First run saved for this map, faction and mode."):"Your best on this map, faction and mode: wave "+best+".");}
 function updPerks(s){const ev=s.phase==="build"?s.event:null,show=!RP&&s.phase==="build"&&(!!s.offer||!!ev),ov=$("perkOv");
   if(ov.hidden===show){ov.hidden=!show;}
-  const key=!show?"":ev?"ev:"+ev.k+":"+s.wave:s.offer.join()+":"+s.wave;if(ov.dataset.k!==key){ov.dataset.k=key;const L=$("perkList"),E=$("evBtns");L.innerHTML="";E.innerHTML="";L.hidden=!!ev;E.hidden=!ev;$("skipRow").hidden=!show||!!ev||s.wave===0;
+  const key=!show?"":ev?"ev:"+ev.k+":"+s.wave:s.offer.join()+":"+s.wave;if(ov.dataset.k!==key){ov.dataset.k=key;const L=$("perkList"),E=$("evBtns");L.innerHTML="";E.innerHTML="";L.hidden=!!ev;E.hidden=!ev;$("skipRow").hidden=!show||!!ev;$("bSkip").hidden=s.wave===0;
     if(show&&ev){const X=EVENTS[ev.k];setT("perkTitle","Event: "+X.n);setT("perkTxt",X.d+" The next wave starts after you answer.");
       const y=el("button","primary",X.yes+(X.cost?" ("+X.cost+" cash)":""));y.dataset.c=X.cost||0;y.onclick=()=>pending.push({t:"event",c:"yes"});
       const n=el("button","alt",X.no);n.onclick=()=>pending.push({t:"event",c:"no"});E.appendChild(y);E.appendChild(n);setTimeout(()=>{try{if(!anyModal())(y.disabled?n:y).focus();}catch(e){}},0);}
@@ -251,7 +297,8 @@ function updPerks(s){const ev=s.phase==="build"?s.event:null,show=!RP&&s.phase==
         b.onclick=()=>pending.push({t:"perk",k});L.appendChild(b);if(i===0)setTimeout(()=>{try{if(!anyModal())b.focus();}catch(e){}},0);});}}
   if(ev){const y=$("evBtns").firstChild;if(y){const dis=s.cash<+y.dataset.c;if(y.disabled!==dis)y.disabled=dis;}}
   {const pn=$("pilotNote"),on=show&&pilotOn()&&s.wave>0;if(pn.hidden===on)pn.hidden=!on;}
-  const pk=s.perks.join();const U=$("perkUl");if(U.dataset.k!==pk){U.dataset.k=pk;U.innerHTML="";$("perkCard").hidden=!s.perks.length;
+  if(show&&!ev){const rb=$("bReroll"),n=s.rr||0,rt=n>0?"Reroll ("+n+" left)":"No rerolls left";if(rb.textContent!==rt)rb.textContent=rt;rb.disabled=n<1;}
+  const pk=s.perks.join();const U=$("perkUl");if(U.dataset.k!==pk){U.dataset.k=pk;U.innerHTML="";{const n=s.perks.length,b=$("perkN");b.hidden=!n;b.textContent=n;$("perkNone").hidden=!!n;}
     for(const k of [...new Set(s.perks)]){const n=lvl(s,k),li=el("li");li.appendChild(el("b",null,PERKS[k].n+(n>1?" ×"+n:"")+": "));li.appendChild(el("span",null,PERKS[k].fx(n)+"."));U.appendChild(li);}}}
 
 function bossIcon(bk,sz){const c=document.createElement("canvas");c.width=c.height=sz*2;const g=c.getContext("2d");g.scale(2,2);enemyArt(g,"boss",sz/2,sz/2,sz*.34,0,colors().enemy,bk);return c;}
@@ -428,9 +475,10 @@ function updDock(s){const name=pick==="relay"?"Relay":TOWERS[pick].name,cost=pic
   else if(s.offer)txt=s.wave===0?"Choose your third tower to begin.":"Choose a reward to continue.";
   else if(s.event)txt="Answer the event to continue.";
   else txt=mode==="sell"?"Sell mode: tap a tower or relay to sell it.":"Tap a tile to preview the "+name+". Tap it again to build.";
-  setT("dockTxt",txt);const gp=$("gPlace");gp.hidden=$("gCancel").hidden=!ghost;$("dDetails").hidden=!!ghost||!st;
+  setT("dockTxt",txt);const gp=$("gPlace");gp.hidden=$("gCancel").hidden=!ghost;
   const gt="Place for "+cost;if(gp.textContent!==gt)gp.textContent=gt;gp.disabled=!!onPath||s.cash<cost;
-  const dw=$("dWave"),wt=s.phase==="build"?"Wave "+(s.wave+1):s.phase==="wave"?"Wave "+s.wave+"…":"Over";dw.hidden=!!ghost;if(dw.textContent!==wt)dw.textContent=wt;dw.disabled=s.phase!=="build"||!!s.offer||!!s.event;if(s.offer&&dw.textContent!=="Pick")dw.textContent="Pick";if(s.event&&!s.offer&&dw.textContent!=="Event")dw.textContent="Event";}
+  const dr=document.querySelector(".drow"),hide=!!st&&!ghost&&NARROW();if(dr.hidden!==hide)dr.hidden=hide; // on a phone the selected panel above the build bar says it all
+  updSheet(s,st);}
 /* ===== ATTACK ANIMATIONS: one look per tower and branch, timed on the game clock ===== */
 const ADUR={lob:620,autogun:110,flame:260,arc:170,acid:340,mortar:760,decoy:420,heal:520,pulse:850,emp:700,blast:520,zap:220,spread:420,mend:600,blink:300,drain:450};
 function jag(g,x1,y1,x2,y2,amp,n){const nx=-(y2-y1),ny=x2-x1,L=Math.hypot(nx,ny)||1;g.beginPath();g.moveTo(x1,y1);for(let i=1;i<n;i++){const f=i/n,o=(Math.random()*2-1)*amp;g.lineTo(x1+(x2-x1)*f+nx/L*o,y1+(y2-y1)*f+ny/L*o);}g.lineTo(x2,y2);g.stroke();}
@@ -497,7 +545,7 @@ function draw(){
   ctx.strokeStyle=C.fg;ctx.lineWidth=1.5;ctx.globalAlpha=.45;ctx.beginPath();
   for(const a of nodes){
     for(const b of nodes)if((a.x<b.x||(a.x===b.x&&a.y<b.y))&&(a.x-b.x)**2+(a.y-b.y)**2<=Math.max(lr(a),lr(b))){ctx.moveTo(cc(a.x),cc(a.y));ctx.lineTo(cc(b.x),cc(b.y));}
-    for(const t of s.towers)if((t.x-a.x)**2+(t.y-a.y)**2<=lr(a)){ctx.moveTo(cc(a.x),cc(a.y));ctx.lineTo(cc(t.x),cc(t.y));}
+    if(feeds(a))for(const t of s.towers)if((t.x-a.x)**2+(t.y-a.y)**2<=lr(a)){ctx.moveTo(cc(a.x),cc(a.y));ctx.lineTo(cc(t.x),cc(t.y));}
   }
   ctx.stroke();ctx.globalAlpha=1;
   const auras=[]; // the selected support tower, and the support tower being placed or moved
@@ -563,7 +611,7 @@ function draw(){
     ctx.font="500 15px system-ui,sans-serif";ctx.fillText("You can still build. Press Resume or P to continue.",LW()/2,LH()/2+28);ctx.textAlign="start";}
   updHud(s);updPanel();updProj(s);updPick();
   {const ht=(hover&&s.towers.find(t=>t.x===hover[0]&&t.y===hover[1]))||(sel&&s.towers.includes(sel)?sel:null),rs=!ht&&((hover&&s.relays.find(r=>r.x===hover[0]&&r.y===hover[1]))||(sel&&s.relays.includes(sel)?sel:null));
-   $("tip").textContent=moving?"Click a free tile to move the "+TOWERS[moving.type].name+" there for free. Esc or a click on a tower cancels.":ht?TOWERS[ht.type].name+": "+tstat(s,ht).join(" - "):rs?rtip(s,rs):mode==="sell"?"Sell mode: click a tower or relay to sell it. Anything built since the last wave refunds in full.":ptxt;}
+   $("tip").textContent=hoverTip?hoverTip:moving?"Click a free tile to move the "+TOWERS[moving.type].name+" there for free. Esc or a click on a tower cancels.":ht?TOWERS[ht.type].name+": "+tstat(s,ht).join(" - "):rs?rtip(s,rs):mode==="sell"?"Sell mode: click a tower or relay to sell it. Anything built since the last wave refunds in full.":ptxt;}
   updDock(s);
 }
 
@@ -581,6 +629,7 @@ function handleEvents(){const now=performance.now(),add=t=>say(msg?msg+" "+t:t),
     case"relayLost":say("A relay was destroyed. Enemies attack relays near the path.");break;
     case"adapt":{const r=sim.s.res,a=Object.keys(r).filter(k=>r[k]).map(k=>k+" "+r[k]+"%").join(", ");say((E.some(e=>e.k==="bossDown")?msg+" ":"")+"Wave cleared."+(a?" Enemies now resist "+a+".":""));break;}
     case"project":{const P=PROJECTS[ev.p];say(P.n+" level "+ev.l+": "+P.d+".");break;}
+    case"reroll":say("Rerolled: three new choices. "+(ev.left?ev.left+" reroll"+(ev.left===1?"":"s")+" left.":"No rerolls left; the Field Intelligence project in Projects adds more."));break;
     case"link":say(ev.blocked?"Link blocked. Ammo will take another route.":"Link opened.");break;
     case"bossWarn":{const b=sim.s.bossNext;if(b)add("Warning: "+BOSSES[b.k].n+" arrives on wave "+b.wave+".");break;}
     case"bossSpawn":say(BOSSES[ev.bk].n+" has arrived! "+BOSSES[ev.bk].tip);break;
@@ -588,7 +637,8 @@ function handleEvents(){const now=performance.now(),add=t=>say(msg?msg+" "+t:t),
     case"mimic":say(BOSSES.mimic.n+" adapted: it now resists "+ev.type+" damage.");break;
     case"director":add("Director: "+DIRECTOR[ev.d].n+" on the next 2 waves.");break;
     case"eventDone":{const X=EVENTS[ev.e];say(ev.c==="no"?X.n+": declined.":X.n+": "+(ev.e==="gamble"?(ev.r==="won"?"the raid paid off, +200 cash.":"the raid failed, -2 base HP."):ev.e==="market"?(ev.r?"bought the "+TOWERS[ev.r].name+" blueprint.":"nothing left to buy, refunded."):"done."));break;}}}
-function frame(now){const dt=Math.min(100,now-last);last=now;if(!paused)vclock+=dt*speed; // animations run on game time, so they freeze when paused and speed up with the game
+let lastPh="";
+function frame(now){if(sim&&sim.s.phase!==lastPh){lastPh=sim.s.phase;holdHeights();fitBoard();}const dt=Math.min(100,now-last);last=now;if(!paused)vclock+=dt*speed; // animations run on game time, so they freeze when paused and speed up with the game
   if(RP){pending.length=0;if(!paused&&!RP.done){acc+=dt*speed;let n=0;while(acc>=TICK_MS&&n<400){if(!rpStep())break;acc-=TICK_MS;handleEvents();n++;}if(n>=400)acc=0;}else acc=0;updRpBar();}
   else if(paused){if(pending.length){sim.act(pending.splice(0));handleEvents();}acc=0;}
   else{
@@ -600,13 +650,12 @@ function frame(now){const dt=Math.min(100,now-last);last=now;if(!paused)vclock+=
   requestAnimationFrame(frame);
 }
 $("bPause").onclick=()=>setPause(!paused);
-{const P=$("picker");let n=0;
-  for(const[g,ks]of GROUPS){P.appendChild(el("div","grp",g));const wrap=el("div","pal");P.appendChild(wrap);
-    for(const k of ks){const c=k==="relay"?{name:"Relay",glyph:"R",type:"",desc:"Extends the supply network; each link carries 60 ammo/s"}:TOWERS[k],b=el("button"),sw=iconFor(k,null,c.type),nm=el("span","nm",c.name),sm=el("small");
-      nm.appendChild(sm);b._c=sm;b.dataset.k=k;b.title=c.desc||"";b.setAttribute("aria-pressed",k===pick);
-      b.appendChild(sw);b.appendChild(nm);b.appendChild(el("kbd",null,k==="relay"?"R":String(++n)));b.onclick=()=>setPick(k);pickBtns[k]=b;wrap.appendChild(b);
-      const sb=el("button"),short=k==="relay"?"Relay":c.name.split(" ")[0],sc=el("small");sb.title=c.name;sb.appendChild(iconFor(k,null,c.type));sb.appendChild(el("span",null,short));sb.appendChild(sc);sb._c=sc;
-      sb.setAttribute("aria-pressed",k===pick);sb.onclick=()=>setPick(k);stripBtns[k]=sb;$("strip").appendChild(sb);}}}
+{const P=$("strip");let n=0; // the build bar: attack towers, support towers, then the relay
+  GROUPS.forEach(([g,ks],gi)=>{if(gi)P.appendChild(el("span","sep"));
+    for(const k of ks){const c=k==="relay"?{name:"Relay",glyph:"R",type:"",desc:"Extends the supply network; each link carries 60 ammo/s."}:TOWERS[k],sb=el("button"),short=k==="relay"?"Relay":c.name.split(" ")[0],sc=el("small");
+      sb._name=c.name;sb._desc=c.desc.replace(/\.?$/,".");sb.dataset.k=k;sb.setAttribute("aria-label",c.name);sb.appendChild(iconFor(k,null,c.type));sb.appendChild(el("span",null,short));sb.appendChild(sc);sb._c=sc;
+      sb.appendChild(el("kbd",null,k==="relay"?"R":String(++n)));sb.setAttribute("aria-pressed",k===pick);sb.onclick=()=>setPick(k);
+      sb.onmouseenter=()=>{hoverTip=sb.title;};sb.onmouseleave=()=>{hoverTip=null;};stripBtns[k]=sb;P.appendChild(sb);}});}
 document.addEventListener("keydown",e=>{const tg=(e.target&&e.target.tagName)||"",typing=/SELECT|TEXTAREA/.test(tg)||(tg==="INPUT"&&!/checkbox|radio|button/.test(e.target.type||""));if(typing||e.ctrlKey||e.metaKey||e.altKey)return;const k=(e.key||"").toLowerCase();
   if(!$("guide").hidden){if(k==="escape"||k==="g"){e.preventDefault();closeGuide();}return;} // the game ignores its shortcuts while the guide is open
   {const vis=[...document.querySelectorAll(".modal")].filter(m=>!m.hidden),M=vis.find(m=>m.id!=="startM")||vis[0];if(M){if(k==="escape"&&M.id!=="startM"){e.preventDefault();if(M.id==="setupM")closeSetup();else closePanel(M.id);}return;}} // other popups: Esc closes the top one, game keys wait; the start screen needs a choice
@@ -616,7 +665,7 @@ document.addEventListener("keydown",e=>{const tg=(e.target&&e.target.tagName)||"
   else if(k==="r")setPick("relay");
   else if(k==="s")toggleMode();else if(k==="n")toggleNet();else if(k==="f")cycleSpeed();
   else if(k==="p")setPause(!paused);
-  else if(k==="escape")deselect();});
+  else if(k==="escape"){deselect();closeMenu();}});
 /* ===== GUIDE: tower, enemy, faction and perk pages are built from the game tables, so they stay accurate ===== */
 const GUIDE_PAGES=[["play","How to play"],["towers","Towers"],["enemies","Enemies"],["bosses","Bosses"],["factions","Factions"],["perks","Perks and draft"],["events","Weather and events"],["map","Map and supply"],["controls","Controls"]];
 let guidePage="play",guidePaused=false,guideReturn=null;
@@ -648,7 +697,7 @@ function guideBuild(page){const B=$("gBody");B.innerHTML="";const H=t=>B.appendC
     H("Each wave");gList(B,["Between waves the world is frozen. Build, upgrade and sell freely; anything built since the last wave refunds in full.","Press Start wave. Check the forecast above the board to see what is coming.","When a wave is cleared you earn cash, and enemies adapt to the damage types you used most."]);
     H("Supply");Pp("Towers fire ammo. Every depot, and every relay upgraded to a Refinery, keeps its own store of supply. Link towers to them with relays: a tower draws from the nearest source that still has supply, along the shortest route with room, and ammo goes around full links on its own. Select a relay to block one of its links and force a route. Network view shows every link and how loaded it is.");
     H("Adaptation");Pp("After each wave, enemies gain resistance to each damage type in proportion to how much of your damage it dealt, up to 75%. Mixing kinetic, fire, shock and acid keeps resistances low. A Decoy Emitter can steer adaptation toward a type you do not rely on.");
-    H("Towers, upgrades and perks");Pp("You start a run with 3 towers: 2 are dealt to you and you pick the third. After every third wave you choose one reward: a blueprint for a new tower, or a perk. Perks have no downsides, and they stack: each extra copy adds a smaller bonus. What you're offered is fixed by the map: on the same map, the same picks always bring the same offers and events, whatever you build. Every tower picks branch A or B, then can upgrade that branch three more times; each tier costs much more than the last. Projects (below Selected) are run-wide upgrades you can keep buying, each level pricier than the last.");
+    H("Towers, upgrades and perks");Pp("You start a run with 3 towers: 2 are dealt to you and you pick the third. After every third wave you choose one reward: a blueprint for a new tower, or a perk. Perks have no downsides, and they stack: each extra copy adds a smaller bonus. What you're offered is fixed by the map: on the same map, the same picks always bring the same offers and events, whatever you build. Every tower picks branch A or B, then can upgrade that branch three more times; each tier costs much more than the last. Projects (a tab beside the board) are run-wide upgrades you can keep buying, each level pricier than the last.");
     H("Bosses, weather and events");Pp("Every 10th wave ends with a boss. A warning appears above the board two waves ahead, with its ability, its affixes and a counter. Each map has one weather that lasts the whole run, and some waves are followed by an event: a deal you can take or leave.");
     H("The director");Pp("With the director on (set in the New run window), the enemy studies your defense every other wave and sends a counter for the next two waves: sappers against packed towers, raiders against a single supply line, and so on. A banner above the board says what is coming and why. Switch it off to play without it.");
     H("Your run");Pp("When the page opens, choose today's daily challenge or set up a new run. During a run, press New run twice to open the run setup, where you pick a faction, difficulty, map size, tower mode and director. Your best wave on each map, faction and mode is saved in this browser, and Today's map gives everyone the same map each day.");
@@ -685,8 +734,8 @@ function guideBuild(page){const B=$("gBody");B.innerHTML="";const H=t=>B.appendC
     Pp("Your faction is chosen on the start screen or in the New run window. Standard has no bonuses or drawbacks. The others change what towers and upgrades cost, how hard each damage type hits, add passive modifiers and one unique rule, give up some towers or branches, and always deal you their primary tower as one of your two starting towers. Green dots are strengths, red dots weaknesses.");
     for(const key of Object.keys(FACTIONS)){const F=FACTIONS[key],[it,b]=gItem(null,F.n,F.tag,null);it.style.gridTemplateColumns="minmax(0,1fr)";facBlock(key,b);B.appendChild(it);}
   }else if(page==="perks"){
-    H("Draft");Pp("In Draft mode (the default) you start with 3 towers: 2 attack towers with different damage types are dealt to you (your faction's primary tower is always one of them), and you pick the third from three blueprints (at least one of them a support tower). After every third wave (3, 6, 9 and so on) you choose one reward: usually one tower blueprint and two perks. The Black Market event can sell you a blueprint too. Choose All towers in the New run window for a sandbox run with everything unlocked; then every reward is a perk.");
-    H("Projects");Pp("Projects are run-wide upgrades for the late game, listed below Selected. Buy them any time, as many levels as you can afford (up to 10). Each level costs about twice the last (a little more for Precision Tooling and the supply projects), so they always give you something worth saving for.");
+    H("Draft");Pp("In Draft mode (the default) you start with 3 towers: 2 attack towers with different damage types are dealt to you (your faction's primary tower is always one of them), and you pick the third from three blueprints (at least one of them a support tower). After every third wave (3, 6, 9 and so on) you choose one reward: usually one tower blueprint and two perks. Not keen on any of them? Reroll for three different ones. You get one reroll per run, for the starting pick or any reward, and the Field Intelligence project sells more. Rerolls are fixed by the map too, so the same picks and rerolls always bring the same choices. The Black Market event can sell you a blueprint too. Choose All towers in the New run window for a sandbox run with everything unlocked; then every reward is a perk.");
+    H("Projects");Pp("Projects are run-wide upgrades for the late game, on the Projects tab beside the board. Buy them any time, as many levels as you can afford (up to 10). Each level costs about twice the last (a little more for Precision Tooling and the supply projects), so they always give you something worth saving for.");
     gTable(B,["Project","Type","Each level","First level","Price growth"],Object.values(PROJECTS).map(q=>[q.n,q.cat,capF(q.d),q.base+" cash","x"+q.g+" per level"]));
     H("Perks");Pp("Perks only help; none has a downside. The next wave waits until you pick one or skip the reward. Perks stack: you can take the same perk again whenever it is offered. Each extra copy adds 60% of the previous copy's bonus (so 1, 1.6, 1.96... times the first copy), so a second copy is strong and later ones add less. The reward card shows what your next copy gives in total.");
     gTable(B,["Perk","Type","First copy","With 3 copies"],Object.values(PERKS).map(q=>[q.n,q.cat,capF(q.fx(1)),capF(q.fx(3))]));
@@ -698,13 +747,13 @@ function guideBuild(page){const B=$("gBody");B.innerHTML="";const H=t=>B.appendC
     gTable(B,["Counter","Sent when","What comes"],Object.keys(DIRECTOR).map(k=>[DIRECTOR[k].n,capF(DIR_FOR[k]),capF(DIRECTOR[k].d)+"."]));
   }else if(page==="map"){
     H("Terrain");gList(B,["▲ High ground: towers built there get +60% range and +25% damage; relays get +50% link reach and more HP. Rare, so worth fighting over.","$ Cache: a tower or relay on it earns +6 cash after every wave.","Green path tiles (bog): enemies move 40% slower there."]);
-    H("Supply network");gList(B,["Each depot (the crates) makes 90 supply per second and stores up to 90 of its own. The bar under it shows how full it is.","A Refinery is its own small source: 30 supply per second, storing up to 60. At most 2 per depot.","A tower draws from the nearest source that has supply, along the shortest route whose relays still have room. When a link is full or a source is empty, ammo takes the next best route on its own.","Each relay passes at most 60 ammo per second (a Conduit 150, more with Logistics). A tower right next to a source draws from it directly, with no cap.","Select a relay to block one of its links. Blocked links show as red dashes in Network view; use them to keep a depot for one area or to force a route.","Every tower stores a few shots, so a short cut in supply does not stop it at once."]);
-    H("Support effects");gList(B,["Selecting or placing a support tower tints the tiles it reaches and rings the towers and relays it would affect.","Small badges on a tower's left edge show what is helping it: blue arrow = faster fire from a Support Beacon, green plus = in a Repair Tower's range, grey shield = Bastion protection, orange dot = covered by a Lure.","Select any tower or relay to see every effect on it in the Selected panel, with dotted lines to the towers providing them. Only the strongest beacon and the strongest Bastion apply."]);
+    H("Supply network");gList(B,["Each depot (the crates) makes 90 supply per second and stores up to 90 of its own. The bar under it shows how full it is.","A Refinery is its own small source: 30 supply per second, storing up to 60. At most 2 per depot.","A tower draws from the nearest source that has supply, along the shortest route whose relays still have room. When a link is full or a source is empty, ammo takes the next best route on its own.","Each relay passes at most 60 ammo per second (more with Logistics). A tower right next to a source draws from it directly, with no cap.","A Conduit (a relay's B upgrade) passes 150 ammo per second and links a little further, about 4.1 tiles instead of 3.6. It only links depots and relays, though: towers can't draw from it, so use Conduits for trunk lines and plain relays or Refineries next to your towers.","Select a relay to block one of its links. Blocked links show as red dashes in Network view; use them to keep a depot for one area or to force a route.","Every tower stores a few shots, so a short cut in supply does not stop it at once."]);
+    H("Support effects");gList(B,["Selecting or placing a support tower tints the tiles it reaches and rings the towers and relays it would affect.","Small badges on a tower's left edge show what is helping it: blue arrow = faster fire from a Support Beacon, green plus = in a Repair Tower's range, grey shield = Bastion protection, orange dot = covered by a Lure.","Select any tower or relay to see every effect on it on the Selected tab, with dotted lines to the towers providing them. Only the strongest beacon and the strongest Bastion apply."]);
     H("Damage combos");gList(B,["Acid corrodes enemies: shock deals 30% more to them.","Slowed enemies take 25% more fire damage.","Tanks and bosses damage towers they pass; raiders damage relays. Repair Towers heal, and towers recover 25% HP after each wave."]);
     H("Difficulty");gTable(B,["Difficulty","Path","Special tiles","Depots"],Object.values(DIFF).map(d=>[d.n,d.n==="Easy"?"Curvier, longer":d.n==="Hard"?"Straighter, shorter":"Normal",d.spots===1?"Normal":d.spots>1?"More":"Fewer",d.n==="Easy"?"More":d.n==="Hard"?"Fewer":"Normal"]));
   }else if(page==="controls"){
-    H("Mouse and keyboard");gTable(B,["Key","Action"],[["Click","Build on a free tile, or select a tower or relay"],["1 to 9","Pick a tower to build"],["R","Pick a relay"],["Space","Start the next wave"],["P","Pause or resume"],["F","Change speed (1x, 2x, 4x)"],["S","Toggle sell mode"],["N","Toggle network view"],["M","Move the selected tower (Nomads, between waves)"],["G","Open or close this guide"],["Esc","Clear the selection, or close this guide"]]);
-    H("Touch");gList(B,["Pick a tower in the bar at the bottom of the screen. Only towers you have unlocked appear there.","Tap a tile to preview the tower, its range and its supply links. Tap the same tile again, or press Place, to build it.","Tap a tower or relay to select it, then press Upgrades to see its options.","The board scrolls sideways on narrow screens."]);
+    H("Mouse and keyboard");gTable(B,["Key","Action"],[["Click","Build on a free tile, or select a tower or relay"],["1 to 9","Pick a tower to build"],["R","Pick a relay"],["Space","Start the next wave"],["P","Pause or resume"],["F","Change speed (1x, 2x, 4x)"],["S","Toggle sell mode"],["N","Toggle network view"],["G","Open or close this guide"],["Esc","Clear the selection, or close this guide"],["Fullscreen button","Fill the screen (F11 works too)"]]);
+    H("Touch");gList(B,["Pick a tower in the build bar at the bottom of the screen. Greyed-out towers need a blueprint first.","Tap a tile to preview the tower, its range and its supply links. Tap the same tile again, or press Place, to build it.","Tap a tower or relay to select it: its next upgrade and Sell appear above the build bar, and Details shows everything. The × button clears the selection.","The board scrolls sideways on narrow screens. Guide, My runs, Fullscreen and New run are under Menu."]);
   }
   B.scrollTop=0;}
 function guideTabs(){const T=$("gTabs");T.innerHTML="";for(const[id,label]of GUIDE_PAGES){const b=gEl("button",null,label);b.setAttribute("role","tab");b.setAttribute("aria-selected",id===guidePage);b.dataset.p=id;

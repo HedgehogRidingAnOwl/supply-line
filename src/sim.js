@@ -1,7 +1,7 @@
 /* ===== CORE: no DOM, integer maths, seeded RNG. Same seed + same actions = same run. ===== */
-const SIM_VERSION="5"; // bump whenever a change alters how runs play out; replays and leaderboards are kept per version
+const SIM_VERSION="6"; // bump whenever a change alters how runs play out; replays and leaderboards are kept per version
 const W=20,H=12,CELL=40,TICK_MS=1000/30;
-const RELAY=15,LINK2=13,FLOW=3,POOL=90,REFCAP=60,REFFLOW=1; // link range is about 3.6 tiles; a depot makes 3 supply per tick and stores 90, a refinery 1 and 60
+const RELAY=15,LINK2=13,CLINK2=17,FLOW=3,POOL=90,REFCAP=60,REFFLOW=1; // link range is about 3.6 tiles (a Conduit's about 4.1); a depot makes 3 supply per tick and stores 90, a refinery 1 and 60
 const GLYPH={kinetic:"K",fire:"F",shock:"S",acid:"A"};
 const TOWERS={ // base stats: range in milli-tiles, cd in ticks (30 per second), draw = ammo per shot
   autogun:{name:"Autogun",glyph:"K",cost:50,range:3000,cd:8,dmg:6,draw:4,type:"kinetic",desc:"Cheap, reliable kinetic gun; uses a lot of ammo"},
@@ -209,7 +209,8 @@ const PROJECTS={ // run-wide projects to save up for: buy any number of levels (
   depot:{n:"Depot Expansion",cat:"Supply",d:"every depot makes +30 supply per s and stores +60",base:300,g:2.1},
   logistics:{n:"Logistics Corps",cat:"Supply",d:"every relay carries +30 ammo per s",base:250,g:2.1},
   plating:{n:"Reinforced Plating",cat:"Survival",d:"towers and relays get +25% max HP",base:250,g:2},
-  walls:{n:"Fortifications",cat:"Survival",d:"+4 base HP",base:350,g:2}};
+  walls:{n:"Fortifications",cat:"Survival",d:"+4 base HP",base:350,g:2},
+  intel:{n:"Field Intelligence",cat:"Rewards",d:"+1 reroll for reward and starting-tower picks",base:120,g:2}};
 const PMAX=10,PL=(s,k)=>(s.proj&&s.proj[k])||0,projCost=(s,k)=>{let c=PROJECTS[k].base;for(let i=PL(s,k);i>0;i--)c*=PROJECTS[k].g;return Math.round(c/5)*5;}; // repeated multiplication rounds the same in every browser
 const packOf=w=>Math.min(8,1+Math.floor(w/5)),gapK=w=>1-Math.min(40,Math.max(0,w-10))/100; // pack size: 1 until wave 5, then +1 every 5 waves up to 8; after wave 10 the pause after each pack shrinks, to 60% by wave 50
 const ehpOf=w=>Math.round((20+8*w)*(w>20?1+.04*(w-20):1)); // linear, then 4% steeper per wave after wave 20 (x1.4 at wave 30, x1.8 at wave 40)
@@ -227,7 +228,7 @@ const costOf=(s,k)=>Math.round(TOWERS[k].cost*((FACTIONS[s.fac].cost||{})[k]||1)
 const upCost=(s,type,u)=>Math.round(u.cost*((FACTIONS[s.fac].upc||{})[type]||1)*buildMul(s));
 const mhp=t=>Math.round((30+TOWERS[t.type].cost+(eff(t).hpb||0))*(t.hpm||1));
 function dm(s,o,d,x=1){let b=1;for(const r of s.towers)if(r.type==="repair"&&r.hp>0&&r.up==="B"){const c=eff(r),q=rng(r)/1000;if(c.dr<b&&(r.x-o.x)**2+(r.y-o.y)**2<=q*q)b=c.dr;}const m=Math.max(.25,b*x);return m<1?Math.max(1,Math.floor(d*m)):d;} // Bastion line and other reductions multiply, but a hit always does at least 25% (no tower makes anything immune)
-const lr=n=>n.hi?LINK2*2.25:LINK2,isHigh=(s,x,y)=>s.terrain.some(c=>c.k==="high"&&c.x===x&&c.y===y);
+const lr=n=>(n.up==="B"?CLINK2:LINK2)*(n.hi?2.25:1),feeds=n=>n.up!=="B",isHigh=(s,x,y)=>s.terrain.some(c=>c.k==="high"&&c.x===x&&c.y===y);
 const eff=t=>{const c={...TOWERS[t.type]};if(t.up)for(let i=0;i<t.tier;i++)Object.assign(c,UPG[t.type][t.up][i].m);return c;},capOf=t=>{const c=eff(t);return c.draw*(c.buf||4)*(t.bm||1);}; // bm: Nomads carry double
 const srcOf=n=>!!(n.dep||n.up==="A"); // depots and refineries each keep their own supply
 const dcap=s=>POOL+Math.round(45*pks(s,"refine"))+60*PL(s,"depot"),dflow=s=>Math.max(1,FLOW+Math.round(pks(s,"refine"))+(Wx(s).flow||0)+fm(s,"flow",0)+PL(s,"depot"));
@@ -236,7 +237,7 @@ function supplyTotals(s){let p=0;for(const v of s.dst)p+=v;let c=dcap(s)*s.nd,f=
 const lkey=(a,b)=>{const p=a.x+","+a.y,q=b.x+","+b.y;return p<q?p+"|"+q:q+"|"+p;};
 function unlink(s,r){const c=r.x+","+r.y;s.blk=s.blk.filter(k=>!k.split("|").includes(c));} // a removed relay takes its blocked links with it
 function refundOf(s,o){return o.fresh?o.spent:Math.floor(o.spent*(70+(has(s,"salvage")?Math.min(25,Math.round(15*pks(s,"salvage"))):0))/100);} // full refund for anything built since the last wave started
-const RUPG={A:{n:"Refinery",cost:100,d:"becomes its own supply source: makes 30 supply per s and stores up to 60 (at most 2 refineries per depot)"},B:{n:"Conduit",cost:40,d:"carries 150 ammo/s instead of 60, +15 HP"}};
+const RUPG={A:{n:"Refinery",cost:100,d:"becomes its own supply source: makes 30 supply per s and stores up to 60 (at most 2 refineries per depot)"},B:{n:"Conduit",cost:40,d:"carries 150 ammo/s instead of 60, links a little further (about 4.1 tiles instead of 3.6) and has +15 HP, but only links depots and relays: towers can't draw from it"}};
 const rcap=(r,s)=>(r.up==="B"?5:2)+(s?PL(s,"logistics"):0),rmax=r=>Math.round(((r.hi?30:20)+(r.up==="B"?15:0))*(r.hpm||1)),rng=t=>Math.floor(eff(t).range*(t.hi?1.6:1)*(t.rm||1));
 function jamOf(J,p){let m=1,v=0,wk=1;for(const o of J){const r=rng(o);if((o.x*1000-p[0])**2+(o.y*1000-p[1])**2<=r*r){const c=eff(o);m=Math.min(m,c.jam);v=Math.max(v,c.vuln||0);wk=Math.min(wk,c.wk||1);}}return{m,v,wk};} // wk: jammed enemies deal this share of their damage
 function netOf(s){ // supply graph: depots and relays, linked when in range unless the player blocked that link. dp = hops to the nearest source, for linked nodes only
@@ -247,7 +248,7 @@ function netOf(s){ // supply graph: depots and relays, linked when in range unle
   const dp=new Map(),net=[];nodes.forEach((n,i)=>{if(dist[i]>=0){dp.set(n,dist[i]);net.push(n);}});
   return{nodes,adj,edges,dist,dp,net};}
 const tree=netOf; // older name, kept for tools
-function inReach(T,t){const r=[];for(let i=0;i<T.nodes.length;i++){const n=T.nodes[i];if((t.x-n.x)**2+(t.y-n.y)**2<=lr(n))r.push(i);}return r;} // nodes a tower can draw from
+function inReach(T,t){const r=[];for(let i=0;i<T.nodes.length;i++){const n=T.nodes[i];if(feeds(n)&&(t.x-n.x)**2+(t.y-n.y)**2<=lr(n))r.push(i);}return r;} // nodes a tower can draw from (not Conduits, which only link depots and relays)
 function route(s,T,starts,left){ // shortest route from the tower's nodes to a source that has supply, only through nodes with room left this tick (left=null ignores room)
   const N=T.nodes.length,prev=new Int32Array(N).fill(-2),q=[],ok=i=>!left||left[i]>0,has=i=>srcOf(T.nodes[i])&&stockOf(s,T.nodes[i])>0;
   for(const i of starts){if(prev[i]!==-2)continue;if(has(i))return[i];if(ok(i)){prev[i]=-1;q.push(i);}}
@@ -256,7 +257,7 @@ function route(s,T,starts,left){ // shortest route from the tower's nodes to a s
     if(ok(j)){prev[j]=i;q.push(j);}}}
   return null;}
 function attach(T,t){let b=null,bd=0; // the in-range linked node closest to a source (then the nearest): where the tower's supply line is drawn
-  for(const n of T.net){const dd=(t.x-n.x)**2+(t.y-n.y)**2;if(dd>lr(n))continue;if(!b||T.dp.get(n)<T.dp.get(b)||(T.dp.get(n)===T.dp.get(b)&&dd<bd)){b=n;bd=dd;}}return b;}
+  for(const n of T.net){const dd=(t.x-n.x)**2+(t.y-n.y)**2;if(dd>lr(n)||!feeds(n))continue;if(!b||T.dp.get(n)<T.dp.get(b)||(T.dp.get(n)===T.dp.get(b)&&dd<bd)){b=n;bd=dd;}}return b;}
 function buffOf(s,t){let cm=1,dmul=1;for(const o of s.towers)if(o!==t&&o.type==="beacon"&&o.pw>0&&o.hp>0){const c=eff(o);if(!c.buff||c.buff>=cm)continue;const r=rng(o);if((o.x-t.x)**2*1e6+(o.y-t.y)**2*1e6<=r*r){cm=c.buff;dmul=c.drawm||1;}}return{cm,dm:dmul};}
 function mkWave(s,w){const q=[],pool=[["grunt",20],["swarmer",6]],D=dirOn(s,w); // every run gets a few fast swarmers from wave 1; heavy types ramp in slowly
   for(const f of s.efac)for(const k in EFAC[f].w)if(w>=MINW[k]){const wt=Math.floor(EFAC[f].w[k]*Math.min(1,(w-MINW[k]+1)/RAMP[k]));if(wt>0)pool.push([k,wt]);}
@@ -271,12 +272,18 @@ function pickWeather(s){const ks=Object.keys(WEATHER).filter(k=>WEATHER[k].w>0),
 function rollBoss(s,wave){const keys=Object.keys(BOSSES).filter(k=>!s.bossLast||k!==s.bossLast.k),k=keys[rint(s,keys.length)],nb=Math.max(1,Math.floor(wave/BOSSN));
   const pool=Object.keys(AFFIX).filter(a=>!(BOSSES[k].ab==="devour"&&a==="siege")),af=[];while(af.length<Math.min(4,nb)&&pool.length)af.push(pool.splice(rint(s,pool.length),1)[0]);
   s.bossNext={wave,k,af,rt:af.includes("resist")?DMGT[rint(s,4)]:null};s.events.push({k:"bossWarn",wave});}
-function rollOffer(s){const F=FACTIONS[s.fac],perks=Object.keys(PERKS),bps=Object.keys(TOWERS).filter(k=>!F.lock.includes(k)&&!s.avail.includes(k)),o=[],ri=seeded(s,"offer");
+function rollOffer(s,ex){if(!ex)s.rri=0; // ex: the offer being rerolled, whose picks are left out; each reroll has its own stream, so rerolls are fixed by the map too
+  const F=FACTIONS[s.fac],perks=Object.keys(PERKS).filter(k=>!ex||!ex.includes(k)),bps=Object.keys(TOWERS).filter(k=>!F.lock.includes(k)&&!s.avail.includes(k)&&(!ex||!ex.includes("bp:"+k))),o=[],ri=seeded(s,ex?"offer-r"+s.rri:"offer");
   if(bps.length)o.push("bp:"+bps.splice(ri(bps.length),1)[0]);
   while(o.length<3&&perks.length)o.push(perks.splice(ri(perks.length),1)[0]);
   while(o.length<3&&bps.length)o.push("bp:"+bps.splice(ri(bps.length),1)[0]);
   if(o.length>1){const i=ri(o.length);[o[0],o[i]]=[o[i],o[0]];}
   if(o.length)s.offer=o;}
+function rerollDraft(s,ex){const F=FACTIONS[s.fac],ri=seeded(s,"draft-r"+s.rri),allowed=Object.keys(TOWERS).filter(k=>!F.lock.includes(k)&&!s.avail.includes(k)); // the starting pick, rerolled: three other blueprints, at least one of them support if possible
+  let left=allowed.filter(k=>!ex.includes("bp:"+k));if(left.length<3)left=left.concat(allowed.filter(k=>!left.includes(k)).slice(0,3-left.length));
+  const ls=left.filter(k=>!ATTACK.includes(k)),o=[];if(ls.length){const k=ls[ri(ls.length)];o.push("bp:"+k);left.splice(left.indexOf(k),1);}
+  while(o.length<3&&left.length)o.push("bp:"+left.splice(ri(left.length),1)[0]);
+  const i=ri(o.length);[o[0],o[i]]=[o[i],o[0]];s.offer=o;}
 function rollEvent(s){const F=FACTIONS[s.fac],left=Object.keys(TOWERS).filter(k=>!F.lock.includes(k)&&!s.avail.includes(k)).length,ks=Object.keys(EVENTS).filter(k=>!EVENTS[k].needBp||left);s.event={k:ks[seeded(s,"event")(ks.length)]};s.events.push({k:"eventOffer",e:s.event.k});}
 function spawn(s,k,pos){const E=ENEMIES[k],wm=s.wm||{},D=dirOn(s,s.wave);
   let hp=s.ehp*E.hp*ehpMul(s)*(wm.hp||1)*(D==="spread"?1.25:1),spd=s.espd*E.spd*espdMul(s)*(wm.spd||1)*(D==="runners"?1.2:1);
@@ -365,7 +372,7 @@ class Sim{
     this.log=[];
     const nd0=Math.max(1,(o.depots|0)||DIFF[DIFF[o.diff]?o.diff:"m"].dep(o.w,o.h)),fac=Object.prototype.hasOwnProperty.call(FACTIONS,o.fac)?o.fac:"standard"; // depot count comes from difficulty and map size unless given explicitly
     this.s={seed,tick:0,rs:seed>>>0,diff:DIFF[o.diff]?o.diff:"m",path:[],towers:[],enemies:[],cash:200+((FACTIONS[fac].mods||{}).start||0),hp:10,wave:0,
-      phase:"build",queue:[],spawnCd:0,pk:0,ehp:0,espd:0,nextId:1,events:[],
+      phase:"build",queue:[],spawnCd:0,pk:0,rr:1,rri:0,ehp:0,espd:0,nextId:1,events:[],
       res:{kinetic:0,fire:0,shock:0,acid:0},dealt:{kinetic:0,fire:0,shock:0,acid:0},relays:[],pool:POOL*nd0,depots:[],dst:[],blk:[],proj:{},elw:{},els:{},fin:0,fout:0,rin:0,rout:0,fac,efac:[],terrain:[],bog:[],next:[],want:nd0,nd:nd0,w:o.w,h:o.h,perks:[],pl:{},offer:null,stats:{kills:0,earned:0,leaks:{},bosses:0},
       draft:o.draft!==false,dir:!!o.dir,avail:[],weather:"clear",am:1,streak:0,wleak:0,wm:{},nx:null,event:null,bossNext:null,bossLast:null,dirC:null,dirLast:null,dirHist:[],pend:[]};
     this.s.path=genPath(this.s);
@@ -445,7 +452,7 @@ class Sim{
       const P=Object.prototype.hasOwnProperty.call(PROJECTS,a.k)&&PROJECTS[a.k];if(!P)return no("No such project.");
       if(PL(s,a.k)>=PMAX)return no("That project is complete.");
       const c=projCost(s,a.k);if(s.cash<c)return no("Not enough cash.");
-      s.cash-=c;s.proj[a.k]=PL(s,a.k)+1;if(a.k==="walls")s.hp+=4;if(a.k==="plating")perkStats(s);
+      s.cash-=c;s.proj[a.k]=PL(s,a.k)+1;if(a.k==="walls")s.hp+=4;if(a.k==="plating")perkStats(s);if(a.k==="intel")s.rr=(s.rr||0)+1;
       s.events.push({k:"project",p:a.k,l:s.proj[a.k]});
     }else if(a.t==="block"){ // toggle a supply link between two nodes (depot or relay) so ammo can't use it
       const T=netOf(s),f=(x,y)=>T.nodes.find(n=>n.x===x&&n.y===y),A=f(a.x,a.y),B=f(a.tx,a.ty);
@@ -455,6 +462,10 @@ class Sim{
       const i=s.towers.findIndex(t=>t.x===a.x&&t.y===a.y);
       if(i<0){const j=s.relays.findIndex(r=>r.x===a.x&&r.y===a.y);if(j<0)return no("Nothing to sell there.");s.cash+=refundOf(s,s.relays[j]);unlink(s,s.relays[j]);s.relays.splice(j,1);return;}
       s.cash+=refundOf(s,s.towers[i]);s.towers.splice(i,1);
+    }else if(a.t==="reroll"){ // swap the offer on the table for a fresh one; one reroll per run, more from the Field Intelligence project
+      if(!s.offer)return no("There is nothing to reroll.");
+      if((s.rr||0)<1)return no("No rerolls left. The Field Intelligence project adds more.");
+      const old=s.offer;s.rr--;s.rri=(s.rri||0)+1;if(s.wave===0)rerollDraft(s,old);else rollOffer(s,old);s.events.push({k:"reroll",left:s.rr});
     }else if(a.t==="perk"){
       if(a.k==="skip"&&s.offer&&s.wave>0){s.offer=null;s.events.push({k:"perk",p:"skip"});return;} // rewards after a wave can be skipped; the starting tower pick can't
       if(!s.offer||!s.offer.includes(a.k))return no("That is not on offer.");
@@ -612,4 +623,4 @@ function checkReplay(rec,lim={}){ // rebuilds a recorded run from its settings a
     const s=sim.s;return{ok:true,sim,wave:s.wave,phase:s.phase,hp:s.hp,kills:s.stats.kills,bosses:s.stats.bosses||0,code:mapCodeOf(s)};
   }catch(e){return bad("replay crashed: "+(e&&e.message||e));}}
 if(typeof module!=="undefined"&&module.exports)module.exports={SIM_VERSION,Sim,verifyReplay,checkReplay,recordOf,replayIndex,mapCodeOf,dailySeed,dailyCode,
-  TOWERS,UPG,RUPG,ENEMIES,PERKS,TPK,PROJECTS,FACTIONS,RULES,BOSSES,AFFIX,WEATHER,EVENTS,DIRECTOR,EFAC,DIFF,GLYPH,costOf,upCost,relayCost,projCost,packOf,gapK,rateMul,posOf,eff,rng,tree,netOf,route,inReach,attach,capOf,rcap,rmax,dcap,dflow,lkey,tierOf,nextTier,lvl};
+  TOWERS,UPG,RUPG,ENEMIES,PERKS,TPK,PROJECTS,FACTIONS,RULES,BOSSES,AFFIX,WEATHER,EVENTS,DIRECTOR,EFAC,DIFF,GLYPH,costOf,upCost,relayCost,projCost,packOf,gapK,rateMul,lr,feeds,LINK2,CLINK2,posOf,eff,rng,tree,netOf,route,inReach,attach,capOf,rcap,rmax,dcap,dflow,lkey,tierOf,nextTier,lvl};

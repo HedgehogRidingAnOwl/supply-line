@@ -22,6 +22,7 @@ A roguelike tower defense game where the enemy adapts to how you fight and your 
 | `tools/build.js` | Builds `index.html`, `sim/` and `v/` from `src/`. |
 | `tools/verify-runs.js` | The run checker. It re-plays uploaded runs and marks them verified or rejected. |
 | `.github/workflows/verify-runs.yml` | Runs the checker every 10 minutes on GitHub Actions. |
+| `tools/setup-discord-login.js`, `.github/workflows/setup-discord-login.yml` | Sets up Discord sign-in so it shares only each player's account ID (no email, username or picture). Run once from the Actions tab. |
 | `tools/sim-cli.js`, `tools/bot_example.py` | The bot interface and an example bot. |
 
 ## Making changes

@@ -10,7 +10,7 @@ function newestSim(){const dir=path.join(__dirname,'..','sim'),f=fs.readdirSync(
 const S=require(path.resolve(arg('sim',newestSim())));
 let game=null,rejects=[];
 const need=()=>{if(!game)throw new Error('start a game first with {"cmd":"new"}');};
-const brief=()=>{const s=game.s;return{tick:s.tick,phase:s.phase,wave:s.wave,cash:s.cash,hp:s.hp,offer:s.offer,event:s.event,avail:s.avail,res:s.res,next:s.next,
+const brief=()=>{const s=game.s;return{tick:s.tick,phase:s.phase,wave:s.wave,cash:s.cash,hp:s.hp,offer:s.offer,rr:s.rr||0,event:s.event,avail:s.avail,res:s.res,next:s.next,
   weather:s.weather,bossNext:s.bossNext,director:s.dirC,towers:s.towers.length,relays:s.relays.length,enemies:s.enemies.length,rejects:rejects.splice(0)};};
 const stepOnce=a=>{game.step(a||[]);for(const e of game.s.events)if(e.k==='reject')rejects.push(e.why);};
 const out=(full)=>({ok:true,state:full?game.observe():brief()});

@@ -35,15 +35,12 @@ h1{font:700 1.7rem/1 "Barlow Semi Condensed",system-ui,sans-serif;margin:0}
 .stat.warn{border-color:var(--enemy)}.stat.warn .v{color:var(--enemy)}
 .meter{display:block;height:5px;border-radius:3px;background:var(--surface2);overflow:hidden;margin:3px 0 2px}
 .meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
-.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:980px){.layout{grid-template-columns:minmax(0,1fr) 330px;align-items:start}}
 .intel{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:.9rem;color:var(--muted);margin-bottom:8px}
 .intel b{color:var(--fg);font-weight:600}
 #iRes{display:inline-flex;flex-wrap:wrap;gap:4px 10px;color:var(--fg)}
 #iRes span{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
 #cv{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);touch-action:manipulation;cursor:crosshair}
-.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
 button:hover:not(:disabled){border-color:var(--muted)}
@@ -69,24 +66,6 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
   .intel{font-size:.82rem;gap:2px 14px}
   .ei canvas{width:16px;height:16px}
 }
-.dock{display:none}
-@media (pointer:coarse){
-  #cv{min-width:calc(var(--cols,20) * 30px)}
-  main{padding-bottom:170px}
-  .dock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.14);
-    padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
-  .drow{display:flex;align-items:center;gap:8px}
-  #dockTxt{flex:1;min-width:0;font-size:.86rem;line-height:1.3}
-  .dbtns{display:flex;gap:6px;flex:none}
-  .dbtns button{padding:8px 12px}
-  .strip{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
-  .strip button{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 6px 3px;min-width:62px;font-size:.72rem;line-height:1.15}
-  .strip .sw{width:28px;height:28px}
-  .strip .poor small{color:var(--enemy)}
-  .strip button[hidden]{display:none}
-  #buildCard{display:none} /* the dock at the bottom has the build list on touch screens, so the side card would repeat it */
-  .controls button{padding:9px 14px}
-}
 .over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;border-radius:10px;background:rgba(10,16,20,.62);color:#fff;text-align:center}
 .over[hidden]{display:none}
 .over [hidden]{display:none!important}
@@ -109,7 +88,6 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
 .over .stats{font-size:.92rem;line-height:1.5;opacity:.95}
 .over .best{font-weight:600;color:#ffd37a;opacity:1}
 #perkUl{margin:0;padding-left:1.1em;font-size:.88rem}#perkUl li{margin-bottom:4px}#perkUl b{font-weight:600}
-.brand .guide-btn{align-self:center;margin-left:6px;padding:5px 12px;font-size:.9rem}
 .modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(8,12,15,.6);
   padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .modal[hidden]{display:none}
@@ -163,26 +141,15 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
 @media (max-width:640px){.modal{padding:0}.mbox{border-radius:0;height:100%;border:0}.gbranches{grid-template-columns:1fr}.mhead{padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0}.gtabs,.gbody{padding-left:16px;padding-right:16px}}
 .chk{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;cursor:pointer}
 .chk input{width:17px;height:17px;accent-color:var(--accent);margin:0}
-.status{margin-top:8px;min-height:1.45em;font-size:.92rem}
-#msg{margin-top:2px;color:var(--muted)}
-.side{display:flex;flex-direction:column;gap:12px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .card h2,.card summary{font:600 1.08rem "Barlow Semi Condensed",system-ui,sans-serif;margin:0}
 .card h2{margin-bottom:8px}
 .card summary{cursor:pointer}
-.grp{font-size:.8rem;color:var(--muted);margin:10px 0 4px}
-.grp:first-child{margin-top:0}
-.pal{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pal button{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 8px;min-width:0}
 .sw{flex:none;width:30px;height:30px;display:block}
 .intel>span{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
 #iNext{display:inline-flex;flex-wrap:wrap;gap:2px 10px}
 .ei{display:inline-flex;align-items:center;gap:3px}
 .ei canvas{width:20px;height:20px}
-.pal .nm{flex:1;min-width:0;font-size:.88rem;line-height:1.15}
-.pal .nm small{display:block;color:var(--muted);font-size:.78rem}
-.pal .poor small{color:var(--enemy)}
-.pal kbd{margin-left:0}
 .selhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .selhead>div{flex:1;min-width:0}
 .selx{flex:none;width:34px;height:34px;padding:0;font-size:1.25rem;line-height:1;display:grid;place-items:center}
@@ -209,8 +176,6 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
 .code input{flex:1 1 160px;min-width:0;font-variant-numeric:tabular-nums;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .help ul{margin:10px 0 0;padding-left:1.2em}
 .help li{margin-bottom:4px}
-.alerts{display:grid;gap:6px;margin-bottom:8px}
-.brand{flex-wrap:wrap;row-gap:6px}
 .rpbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:.92rem}
 .rpbar[hidden]{display:none}.rpbar .rpb{display:flex;flex-wrap:wrap;gap:6px}.rpbar button{padding:5px 10px}
 .rtable{width:100%}.rtable td{white-space:nowrap}.rtable .acts{display:flex;gap:4px;flex-wrap:wrap}.rtable .acts button{padding:3px 8px;font-size:.84rem}
@@ -260,12 +225,143 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
 .setup input[type="checkbox"]{width:17px;padding:0}
 .alert .more{display:none;color:var(--accent);font-weight:600;margin-left:.3em}
 @media (max-width:640px){.alert{font-size:.84rem;padding:7px 10px;cursor:pointer}.alert .ad{display:none}.alert.open .ad{display:block}.alert .more{display:inline}.alert.open .more{display:none}.wxd{display:block;font-size:.78rem}}
+/* ===== layout: header, board with a tabbed inspector beside it, and a build bar underneath. On wide screens it all fits the window; on narrow ones the build bar docks to the bottom ===== */
+html{background:var(--bg)}
+.app{max-width:1680px;margin:0 auto;padding:10px 16px 12px;display:flex;flex-direction:column;gap:8px}
+.top{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 10px;margin:0}
+.top h1{font:700 1.55rem/1 "Barlow Semi Condensed",system-ui,sans-serif;margin:0}
+.proto{color:var(--muted);font-size:.85rem;margin-right:4px}
+.menuw{display:contents}
+.nav,.nav2{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.nav{order:1}.hud{order:2;flex:1 1 auto;justify-content:center}.nav2{order:3}
+.menubtn{display:none}
+.guide-btn{padding:5px 11px;font-size:.9rem}
+.hud{display:flex;flex-wrap:wrap;gap:6px}
+.stat,.stat.sup{display:flex;align-items:center;gap:6px;padding:4px 12px;min-width:0;border-radius:8px}
+.stat .k,.stat .v,.stat .sub{display:inline}
+.stat .k{font-size:.85rem}.stat .v{font-size:1.12rem}.stat .sub{font-size:.8rem}
+.stat .meter{width:80px;margin:0}
+#hFlow{display:none}
+.intel{display:flex;flex-wrap:wrap;align-items:center;gap:2px 18px;font-size:.86rem;margin:0}
+.alerts{display:grid;gap:6px}
+.rpbar{margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+.boardcol{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.boardwrap{position:relative;width:100%}
+.status{margin:0;width:100%;min-height:1.4em;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);padding:6px 12px;border-radius:8px;background:rgba(15,25,31,.86);color:#fff;font-size:.88rem;line-height:1.35;pointer-events:none;z-index:2;transition:opacity .5s}
+.toast:empty{display:none}
+.toast.fade{opacity:0}
+.side{background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);flex:none}
+.tabs button{border:0;border-radius:0;background:none;padding:9px 2px 7px;font-size:.88rem;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--fg);font-weight:600;border-bottom-color:var(--accent);box-shadow:none}
+.badge{display:inline-block;min-width:1.5em;padding:0 5px;border-radius:9px;background:var(--surface2);font-size:.74rem;font-weight:600;color:var(--fg)}
+.badge[hidden]{display:none}
+.pane{padding:12px;overflow-y:auto;min-height:0;flex:1 1 auto;overscroll-behavior:contain}
+.pane[hidden]{display:none}
+.runinfo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0 0 14px;font-size:.9rem}
+.runinfo dt{color:var(--muted)}.runinfo dd{margin:0}
+#facCard{margin:0 0 12px}
+#facCard h3{font:600 1.05rem "Barlow Semi Condensed",system-ui,sans-serif;margin:0 0 6px}
+.help summary{cursor:pointer;font-weight:600}
+.hotbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.drow{display:none;grid-column:1/-1;align-items:center;gap:8px}
+.drow[hidden],.sheet[hidden]{display:none!important}
+#dockTxt{flex:1;min-width:0;font-size:.86rem;line-height:1.3}
+.dbtns{display:flex;gap:6px;flex:none}
+.dbtns button{padding:8px 12px}
+.sheet{display:none}
+.wavebox{display:flex;flex-direction:column;gap:5px}
+.wrow{display:flex;gap:6px}
+.wavebox{width:clamp(250px,24vw,330px)} /* fixed width, so a longer wave label never shifts the build bar */
+#bWave{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (min-width:641px){.over{z-index:3}} /* reward and game-over screens sit above the message toast (on phones they already cover the screen) */
+.wopts{display:flex;flex-wrap:wrap;gap:4px 14px}
+.wopts .chk{font-size:.84rem}
+.strip{display:flex;justify-content:safe center;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 10px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.strip .sep{flex:none;width:1px;background:var(--line);margin:4px 3px}
+.strip button{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:64px;padding:4px 5px 3px;font-size:.78rem;line-height:1.15}
+.strip .sw{width:28px;height:28px}
+.strip small{color:var(--muted)}
+.strip .poor small{color:var(--enemy)}
+.strip button[hidden]{display:none}
+.strip kbd{position:absolute;top:2px;right:2px;margin:0;padding:0 3px;font-size:.62rem;border-bottom-width:1px}
+.modes{display:flex;gap:6px}
+.modes button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px}
+.modes kbd{margin:0}
+@media (pointer:coarse){.drow{display:flex}}
+@media (min-width:980px){
+  html,body{height:100%}
+  .app{height:100vh;height:100dvh;overflow:hidden}
+  .layout{flex:1 1 auto;min-height:0;align-items:stretch}
+  .boardcol{min-height:0;overflow:hidden}
+}
+@media (min-width:980px) and (max-width:1239px){ /* medium windows: the menu button holds the page buttons, and the build bar gets its own row */
+  .proto,.stat .sub{display:none}
+  .menubtn{display:inline-flex;order:3}
+  .menuw{display:none;position:absolute;right:0;top:40px;z-index:25;flex-direction:column;gap:8px;padding:10px;min-width:200px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .menuw.open{display:flex}
+  .nav,.nav2{flex-direction:column;align-items:stretch}
+  .hotbar{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}
+  .drow{order:-2}
+  .strip{order:-1;grid-column:1/-1;justify-content:safe center;border:0;padding:0 0 6px;border-bottom:1px solid var(--line)}
+  .wavebox{width:auto;flex-direction:row;align-items:center;gap:16px}
+  #bWave{flex:0 1 auto;min-width:200px}
+}
+@media (max-width:979px){
+  .app{padding:8px 12px calc(var(--dockH,160px) + 12px)}
+  .proto{display:none}
+  .menubtn{display:inline-flex;order:1;margin-left:auto}
+  .hud{order:5;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .stat,.stat.sup{flex-direction:column;align-items:flex-start;gap:0;padding:4px 8px}
+  .stat .k{font-size:.72rem}.stat .v{font-size:1.02rem}.stat .sub{display:none}
+  .stat .meter{width:100%;margin-top:2px}
+  .menuw{display:none;position:absolute;right:0;top:40px;z-index:25;flex-direction:column;gap:8px;padding:10px;min-width:200px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .menuw.open{display:flex}
+  .nav,.nav2{flex-direction:column;align-items:stretch}
+  .guide-btn{padding:9px 12px;text-align:left}
+  .intel{font-size:.8rem;gap:2px 12px}
+  .intel .foes{display:none}
+  .top h1{font-size:1.3rem}
+  .toast{top:8px;bottom:auto} /* the build bar covers the bottom of the board on a phone */
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .hotbar.selmode .strip,.hotbar.selmode .wopts,.hotbar.selmode .modes{display:none} /* with something selected, its panel takes the build list's place */
+  .boardwrap{max-width:none!important}
+  .side{min-height:320px}
+  .hotbar{position:fixed;left:0;right:0;bottom:0;z-index:20;grid-template-columns:minmax(0,1fr) auto;gap:8px;border-radius:14px 14px 0 0;border-width:1px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.14);
+    padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+  .wavebox{display:contents;width:auto}
+  .drow{order:1}.sheet{order:2;grid-column:1/-1}.strip{order:3;grid-column:1/-1;justify-content:flex-start;padding:0;border:0}.wrow{order:4;grid-column:1/-1}.wopts{order:5;align-self:center}.modes{order:6}
+  .sheet:not([hidden]){display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .wrow #bWave{flex:1;min-width:0}
+  .wrow button{padding:10px 14px}
+  .modes button{flex-direction:row;padding:7px 10px}
+  .strip button{min-width:64px}
+  .strip button.na{display:none} /* on a phone the bar only shows what you can build */
+}
+@media (max-width:979px) and (pointer:coarse){#cv{min-width:calc(var(--cols,20) * 30px)}}
+.shd{display:flex;align-items:center;gap:10px}
+.shd>div{flex:1;min-width:0}
+.shd strong{font:600 1.05rem "Barlow Semi Condensed",system-ui,sans-serif}
+.shd .muted{font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sacts{display:flex;gap:6px}
+.sacts button{flex:1 1 0;min-width:0;min-height:48px;padding:5px 6px;font-size:.88rem;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sacts button b{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sacts button small{font-size:.76rem;opacity:.9}
+.sacts .sell{flex:0 0 auto}
+:fullscreen{background:var(--bg)}
 </style>
 </head>
 <body>
-<main>
+<main class="app" id="app">
 <header class="top">
-  <div class="brand"><h1>Supply Line</h1><span>prototype</span><button id="bGuide" class="guide-btn">Guide<kbd>G</kbd></button><button id="bRuns" class="guide-btn">My runs</button><button id="bBoards" class="guide-btn" hidden>Leaderboards</button><button id="bAcct" class="guide-btn" hidden>Sign in</button></div>
+  <h1>Supply Line</h1><span class="proto">prototype</span>
+  <button id="bMenu" class="menubtn" aria-expanded="false" aria-controls="menuW">Menu</button>
+  <div class="menuw" id="menuW">
+    <nav class="nav" aria-label="Game menu"><button id="bGuide" class="guide-btn">Guide<kbd>G</kbd></button><button id="bRuns" class="guide-btn">My runs</button><button id="bBoards" class="guide-btn" hidden>Leaderboards</button><button id="bAcct" class="guide-btn" hidden>Sign in</button></nav>
+    <div class="nav2"><button id="bFull" class="guide-btn" hidden>Fullscreen</button><button id="bNewRun" class="guide-btn" aria-pressed="false" title="Opens the run setup. Press twice, so a stray click can't end your run.">New run</button></div>
+  </div>
   <div class="hud" aria-live="off">
     <div class="stat"><span class="k">Cash</span><span class="v" id="hCash">0</span></div>
     <div class="stat" id="sHp"><span class="k">Base</span><span class="v" id="hHp">10 / 10</span></div>
@@ -273,26 +369,25 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
     <div class="stat sup" id="sSup"><span class="k">Supply</span><span class="v" id="hSup">0</span><span class="meter"><i id="hSupBar"></i></span><span class="sub" id="hFlow"></span></div>
   </div>
 </header>
+<div class="intel" id="intel">
+  <span>Next wave <b id="iNext"></b></span>
+  <span>Resistance <span id="iRes"></span></span>
+  <span id="iWxS">Weather <b id="iWx"></b></span>
+  <span class="foes">Enemies <b id="iFoes"></b></span>
+</div>
+<div class="rpbar" id="rpBar" hidden><span id="rpTxt">Replay</span><span class="rpb"><button id="rpPlay">Pause</button><button id="rpSpeed">Speed 2x</button><button id="rpNext">Next wave</button><button id="rpRestart">Restart</button><button id="rpExit" class="primary">Exit replay</button></span></div>
+<div class="alerts" id="alerts"><div class="alert" id="aBoss" hidden></div><div class="alert dir" id="aDir" hidden></div></div>
 <div class="layout">
-  <section>
-    <div class="intel">
-      <span>Enemy factions <b id="iFoes"></b></span>
-      <span>Next wave <b id="iNext"></b></span>
-      <span>Difficulty <b id="iDiff"></b></span>
-      <span>Weather <b id="iWx"></b> <span class="wxd" id="iWxD"></span></span>
-      <span>Director <b id="iDir"></b></span>
-      <span>Resistance <span id="iRes"></span></span>
-    </div>
-    <div class="rpbar" id="rpBar" hidden><span id="rpTxt">Replay</span><span class="rpb"><button id="rpPlay">Pause</button><button id="rpSpeed">Speed 2x</button><button id="rpNext">Next wave</button><button id="rpRestart">Restart</button><button id="rpExit" class="primary">Exit replay</button></span></div>
-    <div class="alerts"><div class="alert" id="aBoss" hidden></div><div class="alert dir" id="aDir" hidden></div></div>
+  <section class="boardcol" id="boardcol">
     <div class="boardwrap" id="boardwrap">
       <div class="scroller"><canvas id="cv" width="800" height="480" aria-label="Game board"></canvas></div>
+      <div class="toast" id="msg" role="status"></div>
       <div class="over" id="perkOv" role="dialog" aria-labelledby="perkTitle" hidden>
         <h2 id="perkTitle">Choose a perk</h2>
         <p id="perkTxt">Pick one upgrade for the rest of this run. The next wave starts after you choose.</p>
         <div class="perkgrid" id="perkList"></div>
         <div class="ob" id="evBtns" hidden></div>
-        <div class="ob" id="skipRow" hidden><button id="bSkip" class="alt">Skip this reward</button></div>
+        <div class="ob" id="skipRow" hidden><button id="bReroll" class="alt" title="Swap these choices for three others. You get one reroll per run; the Field Intelligence project adds more.">Reroll</button><button id="bSkip" class="alt">Skip this reward</button></div>
         <p class="small" id="pilotNote" hidden>Autopilot is on: it will choose in a moment.</p>
       </div>
       <div class="over" id="over" role="dialog" aria-labelledby="overTitle" hidden>
@@ -302,29 +397,25 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
         <div class="ob"><button id="bRetry" class="primary">Restart this run</button><button id="bAgain" class="alt">New run…</button><button id="bWatch" class="alt">Watch replay</button></div>
       </div>
     </div>
-    <div class="controls">
-      <button id="bWave" class="primary">Start wave 1</button>
-      <button id="bPause" aria-pressed="false">Pause<kbd>P</kbd></button>
-      <label class="chk"><input type="checkbox" id="auto"> Auto-start next wave</label>
-      <label class="chk" title="Picks a random reward and accepts every event (declining ones you can't afford), and starts each wave on its own, so the run keeps going while you're away."><input type="checkbox" id="pilot"> Autopilot</label>
-      <button id="bSpeed">Speed 1x<kbd>F</kbd></button>
-      <button id="bMode" aria-pressed="false">Sell mode off<kbd>S</kbd></button>
-      <button id="bNet" aria-pressed="false">Network view<kbd>N</kbd></button>
-      <button id="bNewRun" aria-pressed="false" title="Opens the run setup. Press twice, so a stray click can't end your run.">New run</button>
-    </div>
     <div class="status" id="tip"></div>
-    <div class="status" id="msg" role="status"></div>
-    <details class="card" id="facCard" open><summary id="facName">Faction</summary><div id="facBody" style="margin-top:8px"></div></details>
   </section>
-  <aside class="side">
-    <div class="card" id="buildCard"><h2>Build</h2><div id="picker"></div></div>
-    <div class="card"><h2>Selected</h2><div id="up"></div></div>
-    <details class="card" id="projCard"><summary>Projects</summary><p class="small muted" style="margin:8px 0 2px">Run-wide upgrades to save for. Each level costs about twice the last.</p><div id="projList"></div></details>
-    <div class="card" id="perkCard" hidden><h2>Perks</h2><ul id="perkUl"></ul></div>
-    <details class="card help"><summary>How to play</summary>
+  <aside class="side" id="side">
+    <div class="tabs" role="tablist" aria-label="Inspector">
+      <button role="tab" id="tSel" aria-controls="pSel" aria-selected="true">Selected</button>
+      <button role="tab" id="tProj" aria-controls="pProj" aria-selected="false" tabindex="-1">Projects</button>
+      <button role="tab" id="tPerks" aria-controls="pPerks" aria-selected="false" tabindex="-1">Perks <span class="badge" id="perkN" hidden></span></button>
+      <button role="tab" id="tInfo" aria-controls="pInfo" aria-selected="false" tabindex="-1">Run info</button>
+    </div>
+    <div class="pane" id="pSel" role="tabpanel" aria-labelledby="tSel"><div id="up"></div></div>
+    <div class="pane" id="pProj" role="tabpanel" aria-labelledby="tProj" hidden><p class="small muted">Run-wide upgrades to save for. Each level costs about twice the last.</p><div id="projList"></div></div>
+    <div class="pane" id="pPerks" role="tabpanel" aria-labelledby="tPerks" hidden><p class="small muted" id="perkNone">No perks yet. After every third wave you choose a reward: a perk or a new tower blueprint.</p><ul id="perkUl"></ul></div>
+    <div class="pane" id="pInfo" role="tabpanel" aria-labelledby="tInfo" hidden>
+      <dl class="runinfo"><dt>Difficulty</dt><dd id="iDiff"></dd><dt>Director</dt><dd id="iDir"></dd><dt>Weather</dt><dd id="iWxD"></dd></dl>
+      <div id="facCard"><h3 id="facName">Faction</h3><div id="facBody"></div></div>
+      <details class="help"><summary>How to play</summary>
       <p class="small" style="margin-top:10px"><button id="bGuide2">Open the full guide</button></p><ul>
-      <li>Pick something in Build, then click a free tile. Click a tower or relay to see its status, upgrade it or sell it. Each tower picks branch A or B, then can upgrade that branch three more times (A1 to A4 or B1 to B4); each tier costs much more, and you can have only one of each tier 4 upgrade. Projects are run-wide upgrades for the late game.</li>
-      <li>Towers need ammo. Link them to a depot (the square) with relays. Each depot, and each Refinery (max 2 per depot), keeps its own supply. A relay carries 60 ammo/s, a Conduit 150/s. Ammo goes around full links, and you can block a link from a relay's panel.</li>
+      <li>Pick a tower in the build bar at the bottom, then click a free tile. Click a tower or relay to see its status, upgrade it or sell it. Each tower picks branch A or B, then can upgrade that branch three more times (A1 to A4 or B1 to B4); each tier costs much more, and you can have only one of each tier 4 upgrade. Projects are run-wide upgrades for the late game.</li>
+      <li>Towers need ammo. Link them to a depot (the square) with relays. Each depot, and each Refinery (max 2 per depot), keeps its own supply. A relay carries 60 ammo/s. A Conduit carries 150/s and reaches a little further, but only links depots and relays: towers can't draw from it. Ammo goes around full links, and you can block a link from a relay's panel.</li>
       <li>Network view colors links by load, from green (light) to red (full).</li>
       <li>Enemies adapt to the damage types you rely on, so mix your damage. Tanks and bosses attack towers, raiders attack relays, and bombardiers (from wave 9) shell towers up to 3 tiles back. From wave 5 enemies arrive in packs that grow as the waves go on.</li>
       <li>Terrain: &#9650; high ground boosts towers and relays, $ caches pay each wave, green path tiles slow enemies. Corroded enemies take more shock; slowed enemies take more fire.</li>
@@ -335,10 +426,21 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
       <li>Anything you build between waves can be sold back for its full price until the next wave starts; after that, selling returns 70%.</li>
       <li>When the page opens you choose today's daily challenge or a new run. Later, New run (press it twice) opens the run setup: faction, difficulty, map size, towers and director. Today's map there gives everyone the same map each day, and the same picks always bring the same offers on a map. Your best wave on each map, faction and mode is saved in this browser.</li>
       <li>For bot authors: the simulation is available in the browser console as <code>SupplyLine.Sim</code>, with the game tables beside it.</li>
-      <li>Keys: Space starts a wave, P pauses, 1 to 9 pick towers, R picks a relay, S toggles sell mode, N the network view, F the speed, M moves the selected tower (Nomads), Esc clears the selection.</li>
+      <li>Keys: Space starts a wave, P pauses, 1 to 9 pick towers, R picks a relay, S toggles sell mode, N the network view, F the speed, Esc clears the selection.</li>
     </ul></details>
+    </div>
   </aside>
 </div>
+<footer class="hotbar" id="dock" aria-label="Build and wave controls">
+  <div class="drow"><span id="dockTxt"></span><span class="dbtns"><button id="gPlace" class="primary" hidden>Place</button><button id="gCancel" hidden>Cancel</button></span></div>
+  <div class="sheet" id="sheet" hidden></div>
+  <div class="wavebox">
+    <div class="wrow"><button id="bWave" class="primary">Start wave 1</button><button id="bPause" aria-pressed="false">Pause<kbd>P</kbd></button><button id="bSpeed">Speed 1x<kbd>F</kbd></button></div>
+    <div class="wopts"><label class="chk"><input type="checkbox" id="auto"> Auto-start</label><label class="chk" title="Picks a random reward and accepts every event (declining ones you can't afford), and starts each wave on its own, so the run keeps going while you're away."><input type="checkbox" id="pilot"> Autopilot</label></div>
+  </div>
+  <div class="strip" id="strip" role="toolbar" aria-label="Build"></div>
+  <div class="modes"><button id="bMode" aria-pressed="false">Sell<kbd>S</kbd></button><button id="bNet" aria-pressed="false">Network<kbd>N</kbd></button></div>
+</footer>
 </main>
 <div class="modal" id="guide" role="dialog" aria-modal="true" aria-labelledby="gTitle" hidden>
   <div class="mbox">
@@ -412,11 +514,6 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
   <div class="mbox abox"><div class="mhead"><h2 id="aTitle">Sign in</h2><button id="aClose">Close</button></div><div class="gbody" id="aBody"></div></div>
 </div>
 <input type="file" id="rpFile" accept=".json,application/json" hidden>
-<div class="dock" id="dock" aria-label="Build controls">
-  <div class="drow"><span id="dockTxt"></span><span class="dbtns"><button id="gPlace" class="primary" hidden>Place</button><button id="gCancel" hidden>Cancel</button><button id="dDetails" hidden>Upgrades</button><button id="dWave" class="primary">Start wave</button></span></div>
-  <div class="strip" id="strip"></div>
-</div>
-
 <!--CONFIG-->
 <script>/*SIM*/</script>
 

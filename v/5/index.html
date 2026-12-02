@@ -1885,11 +1885,12 @@ requestAnimationFrame(frame);
 const ONLINE={cfg:null,sb:null,user:null,profile:null,ready:false,boardTab:"daily",boardF:null};
 const SB_LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
 const MAPS_LOCAL={...MAPS};
-const PROVIDERS={discord:"Discord",github:"GitHub",google:"Google"};
+const PROVIDERS={"custom:discord":"Discord",discord:"Discord",github:"GitHub",google:"Google"}; // custom:discord is Discord set up to share only an account ID (tools/setup-discord-login.js)
 function onlineCfg(){const c=window.SL_CONFIG;return c&&c.supabaseUrl&&c.supabaseAnonKey?c:null;}
 function loadScript(src){return new Promise((ok,bad)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>bad(new Error("couldn't load "+src));document.head.appendChild(s);});}
 const pubDefault=()=>lsGet("supplyline-public",ONLINE.cfg?ONLINE.cfg.publicByDefault!==false:true);
-const userName=()=>ONLINE.profile&&ONLINE.profile.display_name||(ONLINE.user&&ONLINE.user.user_metadata&&(ONLINE.user.user_metadata.full_name||ONLINE.user.user_metadata.name||ONLINE.user.user_metadata.user_name))||"Player";
+const userName=()=>ONLINE.profile&&ONLINE.profile.display_name||"Player"; // only the name the player chose; nothing is taken from the sign-in provider
+const defaultName=n=>/^Player(-[0-9a-f]{4})?$/.test(n||"");
 async function onlineInit(){
   ONLINE.cfg=onlineCfg();if(!ONLINE.cfg)return;
   $("bBoards").hidden=false;$("bAcct").hidden=false;updAcct();
@@ -1907,7 +1908,8 @@ async function onlineInit(){
 async function setUser(u){const was=ONLINE.user&&ONLINE.user.id;ONLINE.user=u||null;
   if((u&&u.id)===was)return;ONLINE.profile=null;
   if(u){Object.assign(MAPS,{list:acctMaps.list,add:acctMaps.add,remove:acctMaps.remove,where:()=>"in your account"});
-    try{const {data}=await ONLINE.sb.from("profiles").select("display_name,avatar_url").eq("id",u.id).single();ONLINE.profile=data||null;}catch(e){}}
+    try{const {data}=await ONLINE.sb.from("profiles").select("display_name").eq("id",u.id).single();ONLINE.profile=data||null;}catch(e){}
+    if(defaultName(userName()))say("Signed in. Pick the name shown on leaderboards: click "+userName()+" at the top.");}
   else Object.assign(MAPS,MAPS_LOCAL);
   updAcct();}
 function updAcct(){const b=$("bAcct");if(!ONLINE.cfg){b.hidden=true;return;}b.hidden=false;
@@ -1920,7 +1922,7 @@ const acctMaps={
 /* sign-in popup */
 function renderAuth(){const B=$("aBody");B.innerHTML="";
   if(!ONLINE.sb){setT("aTitle","Sign in");B.appendChild(el("p",null,"Online features couldn't load. You can keep playing as a guest; your runs stay in this browser."));return;}
-  if(ONLINE.user){setT("aTitle","Your account");B.appendChild(el("p",null,"Signed in as "+userName()+". Your runs are saved to your account and checked for the leaderboards."));
+  if(ONLINE.user){setT("aTitle","Your account");B.appendChild(el("p",null,"Signed in as "+userName()+". Your runs are saved to your account and checked for the leaderboards."+(defaultName(userName())?" Pick a name below; it's the only name Supply Line shows.":"")));
     const row=el("div","code"),inp=el("input");inp.id="dispName";inp.maxLength=24;inp.value=userName();inp.setAttribute("aria-label","Display name");row.appendChild(inp);
     row.appendChild(btn("Save name",async()=>{const v=inp.value.trim().slice(0,24);if(!v)return;const {error}=await ONLINE.sb.from("profiles").update({display_name:v}).eq("id",ONLINE.user.id);
       if(error){say("Couldn't save the name.");return;}ONLINE.profile={...(ONLINE.profile||{}),display_name:v};updAcct();say("Display name saved.");renderAuth();}));
@@ -1928,7 +1930,8 @@ function renderAuth(){const B=$("aBody");B.innerHTML="";
     B.appendChild(btn("Sign out",async()=>{await ONLINE.sb.auth.signOut();await setUser(null);closePanel("authM");say("Signed out. You're playing as a guest.");}));return;}
   setT("aTitle","Sign in");
   B.appendChild(el("p",null,"Sign in to keep your run history and stats in your account, share replays, and show up on the leaderboards. Guests can play everything; their runs stay in this browser."));
-  for(const p of(ONLINE.cfg.providers||["discord"]))if(PROVIDERS[p])B.appendChild(btn("Continue with "+PROVIDERS[p],()=>signIn(p),"primary"));
+  const PV=ONLINE.cfg.providers||["custom:discord"];for(const p of PV)if(PROVIDERS[p])B.appendChild(btn("Continue with "+PROVIDERS[p],()=>signIn(p),"primary"));
+  if(PV.includes("custom:discord"))B.appendChild(el("p","small muted","Discord only tells Supply Line your account's ID number: not your email, username or picture. You choose the name shown on leaderboards."));
   B.appendChild(btn("Keep playing as a guest",()=>closePanel("authM")));
   B.appendChild(el("p","small muted","Signing in leaves this page for a moment; your current run is saved to My runs first. Replays of your runs are "+(pubDefault()?"public":"private")+" by default; change that in My runs."));}
 async function signIn(provider){if(sim&&!RP)saveRun(sim);
