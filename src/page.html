@@ -84,6 +84,7 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
   .strip .sw{width:28px;height:28px}
   .strip .poor small{color:var(--enemy)}
   .strip button[hidden]{display:none}
+  #buildCard{display:none} /* the dock at the bottom has the build list on touch screens, so the side card would repeat it */
   .controls button{padding:9px 14px}
 }
 .over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;border-radius:10px;background:rgba(10,16,20,.62);color:#fff;text-align:center}
@@ -182,10 +183,14 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
 .pal .nm small{display:block;color:var(--muted);font-size:.78rem}
 .pal .poor small{color:var(--enemy)}
 .pal kbd{margin-left:0}
-.selhead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.selhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.selhead>div{flex:1;min-width:0}
+.selx{flex:none;width:34px;height:34px;padding:0;font-size:1.25rem;line-height:1;display:grid;place-items:center}
+.sellive{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.sellive .links{margin-top:0}
 .selhead strong{font:600 1.05rem "Barlow Semi Condensed",system-ui,sans-serif}
-.selstat{margin:0 0 10px;font-size:.9rem}
-.suplist{list-style:none;margin:-4px 0 10px;padding:0;font-size:.86rem}.suplist[hidden]{display:none}
+.selstat{margin:0 0 8px;font-size:.9rem}
+.suplist{list-style:none;margin:0 0 4px;padding:0;font-size:.86rem}.suplist[hidden]{display:none}
 .suplist li{display:flex;gap:7px;align-items:baseline;margin-bottom:3px}.suplist .suphead{color:var(--muted);display:block}
 .supdot{flex:none;width:9px;height:9px;border-radius:50%;display:inline-block;transform:translateY(1px)}
 .muted{color:var(--muted)}
@@ -211,7 +216,7 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
 .rtable{width:100%}.rtable td{white-space:nowrap}.rtable .acts{display:flex;gap:4px;flex-wrap:wrap}.rtable .acts button{padding:3px 8px;font-size:.84rem}
 .chip{display:inline-block;padding:0 7px;border-radius:10px;font-size:.78rem;border:1px solid var(--line)}.chip.ok{color:#2f8f4e;border-color:#2f8f4e}.chip.no{color:var(--enemy);border-color:var(--enemy)}
 .lkrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem;margin:4px 0}.lkrow button{padding:3px 10px;font-size:.82rem}.lkrow button[aria-pressed="true"]{border-color:var(--enemy);color:var(--enemy)}
-.links{margin-top:8px}
+.links{margin-top:8px;margin-bottom:6px}
 #projCard summary{font-weight:700}.prow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.prow:first-child{border-top:0}.prow button{white-space:nowrap;flex:none}
 .rtable .why{font-size:.75rem;color:var(--muted,inherit);opacity:.85;max-width:16em;white-space:normal;margin-top:2px}
 .abox{width:min(440px,100%)}.abox .gbody button{display:block;width:100%;margin:0 0 8px;padding:10px;font-weight:600}
@@ -288,6 +293,7 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
         <div class="perkgrid" id="perkList"></div>
         <div class="ob" id="evBtns" hidden></div>
         <div class="ob" id="skipRow" hidden><button id="bSkip" class="alt">Skip this reward</button></div>
+        <p class="small" id="pilotNote" hidden>Autopilot is on: it will choose in a moment.</p>
       </div>
       <div class="over" id="over" role="dialog" aria-labelledby="overTitle" hidden>
         <h2 id="overTitle">Run over</h2>
@@ -300,6 +306,7 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
       <button id="bWave" class="primary">Start wave 1</button>
       <button id="bPause" aria-pressed="false">Pause<kbd>P</kbd></button>
       <label class="chk"><input type="checkbox" id="auto"> Auto-start next wave</label>
+      <label class="chk" title="Picks a random reward and accepts every event (declining ones you can't afford), and starts each wave on its own, so the run keeps going while you're away."><input type="checkbox" id="pilot"> Autopilot</label>
       <button id="bSpeed">Speed 1x<kbd>F</kbd></button>
       <button id="bMode" aria-pressed="false">Sell mode off<kbd>S</kbd></button>
       <button id="bNet" aria-pressed="false">Network view<kbd>N</kbd></button>
@@ -310,18 +317,18 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
     <details class="card" id="facCard" open><summary id="facName">Faction</summary><div id="facBody" style="margin-top:8px"></div></details>
   </section>
   <aside class="side">
-    <div class="card"><h2>Build</h2><div id="picker"></div></div>
+    <div class="card" id="buildCard"><h2>Build</h2><div id="picker"></div></div>
     <div class="card"><h2>Selected</h2><div id="up"></div></div>
-    <details class="card" id="projCard"><summary>Projects</summary><p class="small muted" style="margin:8px 0 2px">Run-wide upgrades to save for. Each level costs more than the last.</p><div id="projList"></div></details>
+    <details class="card" id="projCard"><summary>Projects</summary><p class="small muted" style="margin:8px 0 2px">Run-wide upgrades to save for. Each level costs about twice the last.</p><div id="projList"></div></details>
     <div class="card" id="perkCard" hidden><h2>Perks</h2><ul id="perkUl"></ul></div>
     <details class="card help"><summary>How to play</summary>
       <p class="small" style="margin-top:10px"><button id="bGuide2">Open the full guide</button></p><ul>
-      <li>Pick something in Build, then click a free tile. Click a tower or relay to see its status, upgrade it or sell it. Each tower picks branch A or B, then can upgrade that branch three more times (A1 to A4 or B1 to B4); each tier costs much more. Projects are run-wide upgrades for the late game.</li>
+      <li>Pick something in Build, then click a free tile. Click a tower or relay to see its status, upgrade it or sell it. Each tower picks branch A or B, then can upgrade that branch three more times (A1 to A4 or B1 to B4); each tier costs much more, and you can have only one of each tier 4 upgrade. Projects are run-wide upgrades for the late game.</li>
       <li>Towers need ammo. Link them to a depot (the square) with relays. Each depot, and each Refinery (max 2 per depot), keeps its own supply. A relay carries 60 ammo/s, a Conduit 150/s. Ammo goes around full links, and you can block a link from a relay's panel.</li>
       <li>Network view colors links by load, from green (light) to red (full).</li>
-      <li>Enemies adapt to the damage types you rely on, so mix your damage. Tanks and bosses attack towers, raiders attack relays.</li>
+      <li>Enemies adapt to the damage types you rely on, so mix your damage. Tanks and bosses attack towers, raiders attack relays, and bombardiers (from wave 9) shell towers up to 3 tiles back. From wave 5 enemies arrive in packs that grow as the waves go on.</li>
       <li>Terrain: &#9650; high ground boosts towers and relays, $ caches pay each wave, green path tiles slow enemies. Corroded enemies take more shock; slowed enemies take more fire.</li>
-      <li>Between waves the game is frozen: supply, healing and upkeep only run during a wave. Pause stops everything, but you can still build. Auto-start begins the next wave 2 seconds after one is cleared.</li>
+      <li>Between waves the game is frozen: supply, healing and upkeep only run during a wave. Pause stops everything, but you can still build. Auto-start begins the next wave 2 seconds after one is cleared. Autopilot also picks a random reward, accepts every event and starts each wave, so the run keeps going while you're away.</li>
       <li>You start with 3 towers: 2 attack towers with different damage types, plus 1 you pick. Every 3 waves choose a reward: a new tower blueprint or a perk. Perks have no downsides and stack: each extra copy adds a smaller bonus. Some waves bring an event with a deal to take or leave.</li>
       <li>Every 10th wave ends with a boss. A warning appears 2 waves ahead with its ability, affixes and a counter. Each map has one weather for the whole run.</li>
       <li>With the director on, enemies send counters to your tactics for 2 waves at a time. The banner above the board says what and why.</li>

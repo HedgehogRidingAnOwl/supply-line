@@ -1,5 +1,5 @@
 /* ===== CORE: no DOM, integer maths, seeded RNG. Same seed + same actions = same run. ===== */
-const SIM_VERSION="4"; // bump whenever a change alters how runs play out; replays and leaderboards are kept per version
+const SIM_VERSION="5"; // bump whenever a change alters how runs play out; replays and leaderboards are kept per version
 const W=20,H=12,CELL=40,TICK_MS=1000/30;
 const RELAY=15,LINK2=13,FLOW=3,POOL=90,REFCAP=60,REFFLOW=1; // link range is about 3.6 tiles; a depot makes 3 supply per tick and stores 90, a refinery 1 and 60
 const GLYPH={kinetic:"K",fire:"F",shock:"S",acid:"A"};
@@ -90,7 +90,8 @@ const ENEMIES={grunt:{hp:1,spd:1,armor:0,r:.24,reward:4},swarmer:{hp:.5,spd:1.6,
   splitter:{hp:1.6,spd:.8,armor:1,r:.28,reward:5,split:3},mender:{hp:1.2,spd:.9,armor:0,r:.24,reward:7,heal:1},bulwark:{hp:2,spd:.75,armor:2,r:.3,reward:9,guard:1},
   blinker:{hp:.9,spd:1,armor:0,r:.22,reward:6,blink:1},leech:{hp:1.1,spd:1.1,armor:1,r:.24,reward:7,drain:1},
   sapper:{hp:1.2,spd:1.1,armor:1,r:.22,reward:5,sap:1},
-  warlord:{hp:5,spd:.7,armor:3,r:.32,reward:16,aura:"armor",g:"W"},herald:{hp:3.5,spd:1,armor:1,r:.28,reward:12,aura:"haste",g:"H"},behemoth:{hp:8,spd:.45,armor:5,r:.4,atk:4,reward:22,g:"M"}, // the Vanguard, from wave 18 (behemoths from 22): auras give enemies within 1.5 tiles +3 armor (warlord) or +25% speed (herald)
+  warlord:{hp:5,spd:.7,armor:3,r:.32,reward:16,aura:"armor",g:"W"},herald:{hp:3.5,spd:1,armor:1,r:.28,reward:12,aura:"haste",g:"H"},behemoth:{hp:8,spd:.45,armor:5,r:.4,atk:4,reward:22,g:"M"},
+  bombardier:{hp:1.4,spd:.8,armor:1,r:.26,reward:8,lob:2,g:"O"}, // every run from wave 9: lobs a light shell at the farthest tower within 3 tiles, so back rows take hits too // the Vanguard, from wave 18 (behemoths from 22): auras give enemies within 1.5 tiles +3 armor (warlord) or +25% speed (herald)
   boss:{hp:15,spd:.5,armor:5,r:.44,atk:6,leak:5,reward:40,g:"B"}};
 const UPG={ // each branch has 4 tiers, each much pricier than the last; tier n applies the overrides of tiers 1..n in order
   autogun:{A:[{n:"Suppressor",cost:40,d:"fast shots that slow enemies",m:{cd:4,dmg:6,slow:45}},{n:"Shredder",cost:110,d:"even faster fire and a stronger slow",m:{cd:3,dmg:8,slow:60}},{n:"Minigun",cost:275,d:"a hail of bullets at longer range that shred 1 armor per hit; slowed enemies crawl",m:{cd:2,dmg:9,slow:75,range:3500,strip:1}},{n:"Bullet Storm",cost:715,d:"heavier rounds at longer range that shred 2 armor per hit",m:{dmg:13,range:4000,strip:2}}],
@@ -174,45 +175,49 @@ const DIR_WHY={choke:"most of your towers cover a single chokepoint",cluster:"yo
 const EFAC={swarm:{n:"Swarm",w:{swarmer:40}},raid:{n:"Raiders",w:{raider:30}},legion:{n:"Legion",w:{tank:30}}, // each run: two of these three, plus one elite faction that joins from wave 6
   hive:{n:"Hive",elite:1,w:{splitter:24,swarmer:10}},sanctum:{n:"Sanctum",elite:1,w:{mender:14,bulwark:14}},phantom:{n:"Phantoms",elite:1,w:{blinker:18,leech:14}},
   vanguard:{n:"Vanguard",late:1,w:{warlord:6,herald:8,behemoth:4}}}; // every run: the Vanguard joins from wave 18
-const MINW={swarmer:1,raider:3,tank:5,splitter:6,blinker:6,mender:7,leech:7,bulwark:8,warlord:18,herald:18,behemoth:22},RAMP={swarmer:2,raider:5,tank:8,splitter:6,blinker:6,mender:6,leech:6,bulwark:6,warlord:6,herald:6,behemoth:8},BOSSN=10,BOSS1=10; // first wave each type can appear, how many waves its share takes to reach full weight, and boss spacing
+const MINW={swarmer:1,raider:3,tank:5,splitter:6,blinker:6,mender:7,leech:7,bulwark:8,bombardier:9,warlord:18,herald:18,behemoth:22},RAMP={swarmer:2,raider:5,tank:8,splitter:6,blinker:6,mender:6,leech:6,bulwark:6,bombardier:6,warlord:6,herald:6,behemoth:8},BOSSN=10,BOSS1=10; // first wave each type can appear, how many waves its share takes to reach full weight, and boss spacing
 const ATTACK=["autogun","flame","arc","acid","mortar"],DMGT=["kinetic","fire","shock","acid"];
 const PKS=n=>n>0?(1-Math.pow(.6,n))/.4:0; // perks stack: each extra copy adds 60% of the previous copy's bonus (1, 1.6, 1.96, 2.18...)
 const PERKS={ // fx(n) = what n copies give in total; perks have no downsides
-  bounty:{n:"Bounty Hunters",cat:"Economy",fx:n=>"+"+Math.round(2*PKS(n))+" cash per kill"},
-  learners:{n:"Slow Learners",cat:"Survival",fx:n=>"enemies adapt "+Math.round(100*Math.min(.75,.3*PKS(n)))+"% less"},
+  bounty:{n:"Bounty Hunters",cat:"Economy",fx:n=>"+"+Math.round(PKS(n))+" cash per kill"},
+  learners:{n:"Slow Learners",cat:"Survival",fx:n=>"enemies adapt "+Math.round(100*Math.min(.5,.2*PKS(n)))+"% less"},
   refine:{n:"Field Refinery",cat:"Supply",fx:n=>"each depot makes +"+30*Math.round(PKS(n))+" supply/s and stores +"+Math.round(45*PKS(n))},
   lean:{n:"Efficient Rounds",cat:"Supply",fx:n=>"attack towers use "+Math.round(100*Math.min(.5,.2*PKS(n)))+"% less ammo"},
   repairs:{n:"Emergency Repairs",cat:"Survival",fx:n=>"+"+Math.max(1,Math.round(3*Math.pow(.6,n-1)))+" base HP now, and towers are fully repaired after each wave"},
-  interest:{n:"Interest",cat:"Economy",fx:n=>"after each wave, earn "+Math.round(10*PKS(n))+"% of unspent cash (max "+Math.round(30*PKS(n))+")"},
+  interest:{n:"Interest",cat:"Economy",fx:n=>"after each wave, earn "+Math.round(8*PKS(n))+"% of unspent cash (max "+Math.round(25*PKS(n))+")"},
   piercing:{n:"Armor Piercing",cat:"Firepower",fx:n=>"every hit ignores "+Math.round(2*PKS(n))+" armor"},
   salvage:{n:"Salvage Crews",cat:"Economy",fx:n=>"selling returns "+(70+Math.min(25,Math.round(15*PKS(n))))+"% instead of 70%"},
   chest:{n:"War Chest",cat:"Economy",fx:n=>"+"+Math.round(120*Math.pow(.6,n-1))+" cash now"},
   hardened:{n:"Hardened Relays",cat:"Supply",fx:n=>"relays take "+Math.round(100*Math.min(.75,.5*PKS(n)))+"% less damage"},
-  glass:{n:"Heavy Ordnance",cat:"Firepower",fx:n=>"towers deal "+Math.round(25*PKS(n))+"% more damage"}, // was Glass Cannons; Veteran Crews (+10% damage) went with the downsides, since this one now beat it outright
-  profiteer:{n:"War Profiteers",cat:"Economy",fx:n=>"kills pay "+Math.round(50*PKS(n))+"% more"},
-  overcharge:{n:"Overcharge",cat:"Firepower",fx:n=>"attack towers fire "+Math.round(25*PKS(n))+"% faster"}, // likewise replaces Overclock (+12% fire rate)
-  pressure:{n:"Pressure Cooker",cat:"Economy",fx:n=>"wave-clear income "+Math.round(40*PKS(n))+"% higher"},
+  hollow:{n:"Hollow Points",cat:"Firepower",fx:n=>"kinetic damage +"+Math.round(10*PKS(n))+"%, and kinetic towers fire "+Math.round(5*PKS(n))+"% faster"}, // the four damage-type perks replace Heavy Ordnance (+25% to everything) and Overcharge (+25% fire rate)
+  accelerant:{n:"Accelerant",cat:"Firepower",fx:n=>"fire damage +"+Math.round(10*PKS(n))+"%, and fire towers fire "+Math.round(5*PKS(n))+"% faster"},
+  coils:{n:"Tuned Coils",cat:"Firepower",fx:n=>"shock damage +"+Math.round(10*PKS(n))+"%, and shock towers fire "+Math.round(5*PKS(n))+"% faster"},
+  concentrate:{n:"Concentrated Acid",cat:"Firepower",fx:n=>"acid damage +"+Math.round(10*PKS(n))+"%, and acid towers fire "+Math.round(5*PKS(n))+"% faster"},
+  profiteer:{n:"War Profiteers",cat:"Economy",fx:n=>"kills pay "+Math.round(25*PKS(n))+"% more"},
+  pressure:{n:"Pressure Cooker",cat:"Economy",fx:n=>"wave-clear income "+Math.round(20*PKS(n))+"% higher"},
   livewire:{n:"Live Wires",cat:"Supply",fx:n=>"relays zap the nearest enemy within 1.5 tiles for "+Math.round(4*PKS(n))+" shock damage each second"},
-  chain:{n:"Chain Reaction",cat:"Firepower",fx:n=>"enemies killed by splash explode for "+Math.round(15*PKS(n))+"% of their max HP"},
-  ricochet:{n:"Ricochet",cat:"Firepower",fx:n=>"single-target kinetic shots bounce to a second enemy for "+Math.round(100*Math.min(.9,.4*PKS(n)))+"% damage"},
-  momentum:{n:"Momentum",cat:"Survival",fx:n=>"+"+Math.round(4*PKS(n))+"% damage for each leak-free wave in a row (up to 6)"}};
+  chain:{n:"Chain Reaction",cat:"Firepower",fx:n=>"enemies killed by splash explode for "+Math.round(10*PKS(n))+"% of their max HP"},
+  ricochet:{n:"Ricochet",cat:"Firepower",fx:n=>"single-target kinetic shots bounce to a second enemy for "+Math.round(100*Math.min(.75,.3*PKS(n)))+"% damage"},
+  momentum:{n:"Momentum",cat:"Survival",fx:n=>"+"+Math.round(2*PKS(n))+"% damage for each leak-free wave in a row (up to 6)"}};
+const TPK={kinetic:"hollow",fire:"accelerant",shock:"coils",acid:"concentrate"}; // damage type -> its perk
 for(const k in PERKS){const a=PERKS[k].fx(1);PERKS[k].d=a.charAt(0).toUpperCase()+a.slice(1)+".";}
 const lvl=(s,k)=>(s.pl&&s.pl[k])||0,pks=(s,k)=>PKS(lvl(s,k)),has=(s,k)=>lvl(s,k)>0;
-const PROJECTS={ // run-wide projects to save up for: buy any number of levels (up to 10), each level costs more than the last
-  kinetic:{n:"Kinetic Research",cat:"Firepower",d:"kinetic damage +12%",base:250,g:1.6},fire:{n:"Incendiary Research",cat:"Firepower",d:"fire damage +12%",base:250,g:1.6},
-  shock:{n:"Capacitor Research",cat:"Firepower",d:"shock damage +12%",base:250,g:1.6},acid:{n:"Chemical Research",cat:"Firepower",d:"acid damage +12%",base:250,g:1.6},
-  tooling:{n:"Precision Tooling",cat:"Firepower",d:"attack towers fire 8% faster",base:400,g:1.7},
-  depot:{n:"Depot Expansion",cat:"Supply",d:"every depot makes +30 supply per s and stores +60",base:300,g:1.7},
-  logistics:{n:"Logistics Corps",cat:"Supply",d:"every relay carries +30 ammo per s",base:250,g:1.7},
-  plating:{n:"Reinforced Plating",cat:"Survival",d:"towers and relays get +25% max HP",base:250,g:1.6},
-  walls:{n:"Fortifications",cat:"Survival",d:"+4 base HP",base:350,g:1.6}};
-const PMAX=10,PL=(s,k)=>(s.proj&&s.proj[k])||0,projCost=(s,k)=>Math.round(PROJECTS[k].base*Math.pow(PROJECTS[k].g,PL(s,k))/5)*5;
+const PROJECTS={ // run-wide projects to save up for: buy any number of levels (up to 10); each level costs about twice the last
+  kinetic:{n:"Kinetic Research",cat:"Firepower",d:"kinetic damage +12%",base:250,g:2},fire:{n:"Incendiary Research",cat:"Firepower",d:"fire damage +12%",base:250,g:2},
+  shock:{n:"Capacitor Research",cat:"Firepower",d:"shock damage +12%",base:250,g:2},acid:{n:"Chemical Research",cat:"Firepower",d:"acid damage +12%",base:250,g:2},
+  tooling:{n:"Precision Tooling",cat:"Firepower",d:"attack towers fire 8% faster",base:400,g:2.2},
+  depot:{n:"Depot Expansion",cat:"Supply",d:"every depot makes +30 supply per s and stores +60",base:300,g:2.1},
+  logistics:{n:"Logistics Corps",cat:"Supply",d:"every relay carries +30 ammo per s",base:250,g:2.1},
+  plating:{n:"Reinforced Plating",cat:"Survival",d:"towers and relays get +25% max HP",base:250,g:2},
+  walls:{n:"Fortifications",cat:"Survival",d:"+4 base HP",base:350,g:2}};
+const PMAX=10,PL=(s,k)=>(s.proj&&s.proj[k])||0,projCost=(s,k)=>{let c=PROJECTS[k].base;for(let i=PL(s,k);i>0;i--)c*=PROJECTS[k].g;return Math.round(c/5)*5;}; // repeated multiplication rounds the same in every browser
+const packOf=w=>Math.min(8,1+Math.floor(w/5)),gapK=w=>1-Math.min(40,Math.max(0,w-10))/100; // pack size: 1 until wave 5, then +1 every 5 waves up to 8; after wave 10 the pause after each pack shrinks, to 60% by wave 50
 const ehpOf=w=>Math.round((20+8*w)*(w>20?1+.04*(w-20):1)); // linear, then 4% steeper per wave after wave 20 (x1.4 at wave 30, x1.8 at wave 40)
 const Wx=s=>WEATHER[s.weather]||WEATHER.clear,fm=(s,k,d=1)=>{const v=(FACTIONS[s.fac].mods||{})[k];return v===undefined?d:v;};
 const dmgMul=(s,t)=>(FACTIONS[s.fac].dmg[t]||1)*((Wx(s).dmg||{})[t]||1)*(1+.12*PL(s,t)),espdMul=s=>fm(s,"espd")*(Wx(s).espd||1),ehpMul=s=>fm(s,"ehp")*(Wx(s).ehp||1);
-const rateMul=s=>fm(s,"rate")*(Wx(s).rate||1)/(1+.25*pks(s,"overcharge"))/(1+.08*PL(s,"tooling"))*((s.wm&&s.wm.rate)||1);
-const killMul=s=>(1+.5*pks(s,"profiteer"))*(Wx(s).kill||1),incomeMul=s=>fm(s,"income")*(1+.4*pks(s,"pressure"));
-const adaptK=s=>Math.round(80*(1-Math.min(.75,.3*pks(s,"learners")))*fm(s,"adapt")*(Wx(s).adapt||1)*(s.am||1));
+const rateMul=(s,dt)=>fm(s,"rate")*(Wx(s).rate||1)/(1+.05*(TPK[dt]?pks(s,TPK[dt]):0))/(1+.08*PL(s,"tooling"))*((s.wm&&s.wm.rate)||1); // dt: the tower's damage type, for its perk
+const killMul=s=>(1+.25*pks(s,"profiteer"))*(Wx(s).kill||1),incomeMul=s=>fm(s,"income")*(1+.2*pks(s,"pressure"));
+const adaptK=s=>Math.round(80*(1-Math.min(.5,.2*pks(s,"learners")))*fm(s,"adapt")*(Wx(s).adapt||1)*(s.am||1));
 const buildMul=s=>1,relayMul=s=>1; // perks used to raise prices; kept as hooks
 const thpMul=s=>fm(s,"thp")*(1+.25*PL(s,"plating")),rhpMul=s=>1+.25*PL(s,"plating"),rngMul=s=>fm(s,"range");
 function perkStats(s){for(const t of s.towers){const h0=mhp(t);t.hpm=thpMul(s);t.rm=rngMul(s);const h1=mhp(t);t.hp=t.hp>0?Math.min(h1,t.hp+Math.max(0,h1-h0)):0;} // HP and range bonuses apply to what is already built; extra max HP comes already repaired
@@ -255,6 +260,7 @@ function attach(T,t){let b=null,bd=0; // the in-range linked node closest to a s
 function buffOf(s,t){let cm=1,dmul=1;for(const o of s.towers)if(o!==t&&o.type==="beacon"&&o.pw>0&&o.hp>0){const c=eff(o);if(!c.buff||c.buff>=cm)continue;const r=rng(o);if((o.x-t.x)**2*1e6+(o.y-t.y)**2*1e6<=r*r){cm=c.buff;dmul=c.drawm||1;}}return{cm,dm:dmul};}
 function mkWave(s,w){const q=[],pool=[["grunt",20],["swarmer",6]],D=dirOn(s,w); // every run gets a few fast swarmers from wave 1; heavy types ramp in slowly
   for(const f of s.efac)for(const k in EFAC[f].w)if(w>=MINW[k]){const wt=Math.floor(EFAC[f].w[k]*Math.min(1,(w-MINW[k]+1)/RAMP[k]));if(wt>0)pool.push([k,wt]);}
+  if(w>=MINW.bombardier){const wt=Math.floor(8*Math.min(1,(w-MINW.bombardier+1)/RAMP.bombardier));if(wt>0)pool.push(["bombardier",wt]);} // bombardiers join every run
   const tot=pool.reduce((a,p)=>a+p[1],0);let n=5+3*w;if(D==="spread")n=Math.floor(n*0.75);
   for(let i=0;i<n;i++){let r=rint(s,tot),k="grunt";for(const p of pool){if(r<p[1]){k=p[0];break;}r-=p[1];}q.push(k);}
   const add=(k,c)=>{for(let i=0;i<c;i++)q.splice(rint(s,q.length+1),0,k);};
@@ -301,13 +307,13 @@ function unitTick(s,e,J){const E=ENEMIES[e.k];e.t=(e.t||0)+1; // menders heal, b
 let CHAIN=0,XM=1; // CHAIN stops chain-reaction explosions from setting each other off; XM is the firing tower's own damage bonus (high ground, fortress)
 function hit(s,e,dmg,type,pierce,src){if(e.dead||e.ph)return;
   const ex=FACTIONS[s.fac].rule==="exploit"?1+Math.min(50,Math.max(s.res.kinetic,s.res.fire,s.res.shock,s.res.acid)-s.res[type])/100:1; // Chameleons hit hardest where the enemy has adapted least
-  let m=ex*dmgMul(s,type)*(type==="shock"&&e.cor?1.3:1)*(type==="fire"&&e.slow>0?1.25:1)*(1+.25*pks(s,"glass"))*(1+.04*pks(s,"momentum")*Math.min(6,s.streak||0))*(1+(e.jv||0))*(e.gd?.7:1)*XM;
-  if(type==="acid")e.cor=1;dmg=Math.floor(dmg*m);
+  let m=ex*dmgMul(s,type)*(type==="shock"&&e.cor?1.3:1)*(type==="fire"&&e.slow>0?1.25:1)*(1+.1*pks(s,TPK[type]))*(1+.02*pks(s,"momentum")*Math.min(6,s.streak||0))*(1+(e.jv||0))*(e.gd?.7:1)*XM;
+  if(type==="acid")e.cor=1;dmg=Math.floor(dmg*m+1e-9); // the epsilon keeps 100 x 1.1 at 110 despite float rounding
   let dd=Math.max(1,Math.floor(dmg*(100-s.res[type])/100)-(pierce?0:Math.max(0,e.armor+(e.aa||0)-Math.round(2*pks(s,"piercing")))));
   if(e.k==="boss"){if(e.rt===type)dd=Math.max(1,dd>>2);if(e.rs&&e.rs[type])dd=Math.max(1,Math.floor(dd*(100-e.rs[type])/100));if(e.tk)e.tk[type]=(e.tk[type]||0)+dd;
     if(e.sh>0){const mu=type==="shock"?3:1,ab=dd*mu;e.shT=0;if(ab<=e.sh){e.sh-=ab;dd=0;}else{dd=Math.ceil((ab-e.sh)/mu);e.sh=0;}}}
   e.hp-=dd;s.dealt[type]+=dmg;if(src)src.dmg+=dd;
-  if(e.hp<=0){e.dead=true;const p=posOf(s,e);let c=Math.floor(Math.max(1,(e.k==="boss"?40*(e.nb||1):(ENEMIES[e.k].reward||5))+Math.round(2*pks(s,"bounty")))*killMul(s));
+  if(e.hp<=0){e.dead=true;const p=posOf(s,e);let c=Math.floor(Math.max(1,(e.k==="boss"?40*(e.nb||1):(ENEMIES[e.k].reward||5))+Math.round(pks(s,"bounty")))*killMul(s));
     for(const o of s.towers)if(o.type==="rig"&&o.up==="A"&&o.hp>0&&o.pw>0){const r=rng(o);if((o.x*1000-p[0])**2+(o.y*1000-p[1])**2<=r*r)c+=eff(o).scrap;}
     s.cash+=c;s.stats.kills++;s.stats.earned+=c;if(src){src.kills++;if(FACTIONS[s.fac].rule==="scavenge"&&src.hp>0)src.ammo=Math.min(capOf(src),src.ammo+2*eff(src).draw);} /* Scavengers reload from what they kill */s.events.push({k:"kill",x:p[0]/1000,y:p[1]/1000,c,boss:e.k==="boss"});
     if(ENEMIES[e.k].split)for(let i=0;i<ENEMIES[e.k].split;i++)s.pend.push(spawn(s,"swarmer",Math.max(0,e.pos-i*200)));
@@ -316,7 +322,7 @@ function hit(s,e,dmg,type,pierce,src){if(e.dead||e.ph)return;
       if(e.af.includes("vengeful")){for(const t of s.towers)if(t.hp>0&&(t.x*1000-p[0])**2+(t.y*1000-p[1])**2<=4000000)t.hp=Math.max(0,t.hp-Math.floor(mhp(t)*0.4));s.events.push({k:"blast",x:p[0]/1000,y:p[1]/1000,r:2});}}
     if(FACTIONS[s.fac].rule==="wildfire"&&e.dot&&e.dot.type==="fire"){let b=null,bd=2250001;for(const o of s.enemies){if(o.dead||o===e||(o.dot&&o.dot.type==="fire"))continue;const a=posOf(s,o),d=(a[0]-p[0])**2+(a[1]-p[1])**2;if(d<bd){bd=d;b=o;}}
       if(b){b.dot={d:e.dot.d,t:Math.max(e.dot.t,60),type:"fire",src:e.dot.src};const a=posOf(s,b);s.events.push({k:"spread",x:p[0]/1000,y:p[1]/1000,tx:a[0]/1000,ty:a[1]/1000});}}
-    if(has(s,"chain")&&src&&!CHAIN){const sc=eff(src);if(sc.aoe){CHAIN=1;for(const o of s.enemies)if(!o.dead&&o!==e){const a=posOf(s,o);if((a[0]-p[0])**2+(a[1]-p[1])**2<=1440000)hit(s,o,Math.floor(e.max*0.15*pks(s,"chain")),sc.type,1,null);}CHAIN=0;s.events.push({k:"blast",x:p[0]/1000,y:p[1]/1000,r:1.2});}}}}
+    if(has(s,"chain")&&src&&!CHAIN){const sc=eff(src);if(sc.aoe){CHAIN=1;for(const o of s.enemies)if(!o.dead&&o!==e){const a=posOf(s,o);if((a[0]-p[0])**2+(a[1]-p[1])**2<=1440000)hit(s,o,Math.floor(e.max*0.1*pks(s,"chain")),sc.type,1,null);}CHAIN=0;s.events.push({k:"blast",x:p[0]/1000,y:p[1]/1000,r:1.2});}}}}
 function fire(s,t,c,e){
   const eb=posOf(s,e),near=r2=>s.enemies.filter(o=>{if(o.dead||o===e)return false;const a=posOf(s,o);return(a[0]-eb[0])**2+(a[1]-eb[1])**2<=r2;});
   const area=c.aoe?[e,...near(c.aoe)]:[e];
@@ -327,7 +333,7 @@ function fire(s,t,c,e){
   if(c.dotT)for(const o of area)o.dot={d:c.dotD,t:c.dotT,type:c.type,src:t.id};
   const chs=[];if(c.chain)for(const o of near(2250000).slice(0,c.chain)){hit(s,o,Math.max(1,c.dmg>>1),c.type,0,t);const q=posOf(s,o);chs.push([q[0]/1000,q[1]/1000]);}
   if(has(s,"ricochet")&&c.type==="kinetic"&&!c.aoe&&!c.chain){let b=null,bd=2250001;for(const o of s.enemies){if(o.dead||o===e||o.ph)continue;const a=posOf(s,o),d=(a[0]-eb[0])**2+(a[1]-eb[1])**2;if(d<bd){bd=d;b=o;}}
-    if(b){hit(s,b,Math.max(1,Math.floor(c.dmg*Math.min(.9,.4*pks(s,"ricochet")))),c.type,c.pierce,t);const q=posOf(s,b);chs.push([q[0]/1000,q[1]/1000]);}}
+    if(b){hit(s,b,Math.max(1,Math.floor(c.dmg*Math.min(.75,.3*pks(s,"ricochet")))),c.type,c.pierce,t);const q=posOf(s,b);chs.push([q[0]/1000,q[1]/1000]);}}
   return chs;
 }
 function adapt(s){ // next wave resistance = each type's share of damage dealt this wave, scaled by adaptK (80 by default), capped at 75%
@@ -359,7 +365,7 @@ class Sim{
     this.log=[];
     const nd0=Math.max(1,(o.depots|0)||DIFF[DIFF[o.diff]?o.diff:"m"].dep(o.w,o.h)),fac=Object.prototype.hasOwnProperty.call(FACTIONS,o.fac)?o.fac:"standard"; // depot count comes from difficulty and map size unless given explicitly
     this.s={seed,tick:0,rs:seed>>>0,diff:DIFF[o.diff]?o.diff:"m",path:[],towers:[],enemies:[],cash:200+((FACTIONS[fac].mods||{}).start||0),hp:10,wave:0,
-      phase:"build",queue:[],spawnCd:0,ehp:0,espd:0,nextId:1,events:[],
+      phase:"build",queue:[],spawnCd:0,pk:0,ehp:0,espd:0,nextId:1,events:[],
       res:{kinetic:0,fire:0,shock:0,acid:0},dealt:{kinetic:0,fire:0,shock:0,acid:0},relays:[],pool:POOL*nd0,depots:[],dst:[],blk:[],proj:{},elw:{},els:{},fin:0,fout:0,rin:0,rout:0,fac,efac:[],terrain:[],bog:[],next:[],want:nd0,nd:nd0,w:o.w,h:o.h,perks:[],pl:{},offer:null,stats:{kills:0,earned:0,leaks:{},bosses:0},
       draft:o.draft!==false,dir:!!o.dir,avail:[],weather:"clear",am:1,streak:0,wleak:0,wm:{},nx:null,event:null,bossNext:null,bossLast:null,dirC:null,dirLast:null,dirHist:[],pend:[]};
     this.s.path=genPath(this.s);
@@ -400,7 +406,7 @@ class Sim{
       for(const o of s.towers.concat(s.relays))o.fresh=false;
       s.wave++;s.phase="wave";s.wleak=0;s.wm=s.nx||{};s.nx=null;s.queue=s.next;
       if(s.wm.cnt){const base=s.queue.filter(k=>k!=="boss"),extra=Math.floor(s.queue.length*(s.wm.cnt-1));for(let i=0;i<extra&&base.length;i++)s.queue.splice(rint(s,s.queue.length),0,base[rint(s,base.length)]);}
-      s.next=mkWave(s,s.wave+1);s.spawnCd=1;
+      s.next=mkWave(s,s.wave+1);s.spawnCd=1;s.pk=0;
       s.ehp=ehpOf(s.wave);s.espd=30+2*Math.min(s.wave,10)+Math.min(20,Math.floor(Math.max(0,s.wave-10)/2)); // speed keeps creeping up after wave 10
     }else if(a.t==="place"){
       const cfg=TOWERS[a.tower];
@@ -428,6 +434,7 @@ class Sim{
       if(t&&t.up&&t.up!==a.b)return no("This tower is already on its "+t.up+" branch.");
       const u=t&&nextTier(t,a.b);
       if(!u||FACTIONS[s.fac].lockUp.includes(t.type+"."+a.b))return no(t&&t.tier>=4?"That tower is fully upgraded.":"Cannot upgrade that.");
+      if(t.tier===3&&s.towers.some(o=>o!==t&&o.type===t.type&&o.up===a.b&&o.tier>=4))return no("You can only have one "+u.n+"."); // each tier 4 tower is unique
       const uc=upCost(s,t.type,u);if(s.cash<uc)return no("Not enough cash.");
       const hb=mhp(t);s.cash-=uc;t.spent+=uc;t.up=a.b;t.tier=(t.tier||0)+1;t.hp+=mhp(t)-hb;
     }else if(a.t==="decoy"){
@@ -481,8 +488,10 @@ class Sim{
       const T=netOf(s),dc=dcap(s);for(let i=0;i<s.nd;i++)s.dst[i]=Math.min(s.dst[i],dc);supplyTotals(s);
       for(const t of s.towers){t.on=inReach(T,t).some(i=>T.dist[i]>=0);t.lim=0;t.fu=t.ru=0;}for(const r of s.relays)r.ld=r.lds=0;s.fin=s.fout=s.rin=s.rout=0;s.elw={};s.els={};
       s.tick++;return;}
-    if(s.queue.length&&--s.spawnCd<=0){
-      const k=s.queue.shift();s.enemies.push(spawn(s,k,0));s.spawnCd=(k==="swarmer"?6:14)*(dirOn(s,s.wave)==="spread"?2:1);
+    if(s.queue.length&&--s.spawnCd<=0){ // enemies come in packs a tenth of a second apart; a boss always enters alone, and a spread formation never packs
+      const k=s.queue.shift(),sp=dirOn(s,s.wave)==="spread",P=sp?1:packOf(s.wave),nk=s.queue[0];s.enemies.push(spawn(s,k,0));s.pk=(s.pk||0)+1;
+      if(s.pk<P&&k!=="boss"&&nk&&nk!=="boss")s.spawnCd=3;
+      else{s.spawnCd=Math.max(3,Math.round((k==="swarmer"?6:14)*(s.pk+1)/2*gapK(s.wave)))*(sp?2:1);s.pk=0;}
     }
     for(const e of s.enemies)if(e.bk&&!e.dead)bossTick(s,e);
     const J=s.towers.filter(o=>o.type==="beacon"&&o.up==="B"&&o.pw>0&&o.hp>0);for(const e of s.enemies)e.jv=0;
@@ -495,10 +504,13 @@ class Sim{
       if(e.dead||e.ph)continue;const p=posOf(s,e),jw=J.length?jamOf(J,p).wk:1; // jammed enemies still attack, for less
       const E=ENEMIES[e.k],dev=e.bk&&BOSSES[e.bk].ab==="devour";let atk=E.atk||0,raid=E.raid||1,reach=2250000;
       if(e.bk){if(dev){atk=0;raid=6;reach=4000000;}if(e.af.includes("siege")){atk*=2;reach=4000000;}}
-      const lu=(atk||E.raid||E.sap)&&s.towers.find(o=>{if(o.type!=="decoy"||o.up!=="A"||o.hp<=0)return false;const L=eff(o).lure;return(o.x*1000-p[0])**2+(o.y*1000-p[1])**2<=L*L;});
+      const lu=(atk||E.raid||E.sap||E.lob)&&s.towers.find(o=>{if(o.type!=="decoy"||o.up!=="A"||o.hp<=0)return false;const L=eff(o).lure;return(o.x*1000-p[0])**2+(o.y*1000-p[1])**2<=L*L;});
       if(E.sap){let tg=lu||null,bd=2250001;if(!tg)for(const t of s.towers){if(t.hp<=0)continue;const d=(t.x*1000-p[0])**2+(t.y*1000-p[1])**2;if(d<bd){bd=d;tg=t;}}
         if(tg){const cx=lu?lu.x*1000:p[0],cy=lu?lu.y*1000:p[1];for(const t of s.towers)if(t.hp>0&&(t===tg||(t.x*1000-cx)**2+(t.y*1000-cy)**2<=1440000))t.hp=Math.max(0,t.hp-dm(s,t,Math.floor(mhp(t)*0.45),jw));
           e.dead=true;s.events.push({k:"blast",x:p[0]/1000,y:p[1]/1000,r:1.2});}continue;}
+      if(E.lob){let tg=null,bd=-1;for(const t of s.towers){if(t.hp<=0)continue;const d=(t.x*1000-p[0])**2+(t.y*1000-p[1])**2;if(d<=9000000&&d>bd){bd=d;tg=t;}} // bombardiers lob at the farthest tower within 3 tiles
+        if(tg){let mul=jw;if(lu&&lu!==tg){const sh=eff(lu).lsh||.6;lu.hp=Math.max(0,lu.hp-dm(s,lu,Math.max(1,Math.round(E.lob*sh)),jw));mul*=1-sh;} // a lure takes its share, or all of it when it is the target
+          tg.hp=Math.max(0,tg.hp-dm(s,tg,E.lob,mul));s.events.push({k:"lob",x:p[0]/1000,y:p[1]/1000,tx:tg.x,ty:tg.y});}continue;}
       let mul=jw;if(lu){const sh=eff(lu).lsh||.6;lu.hp=Math.max(0,lu.hp-dm(s,lu,Math.max(1,Math.round((atk||E.raid)*sh)),jw));mul*=1-sh;} // a lure takes its share; the rest still lands
       const hr=has(s,"hardened")?1-Math.min(.75,.5*pks(s,"hardened")):1;
       for(const r of s.relays){const dx=r.x*1000-p[0],dy=r.y*1000-p[1];if(dx*dx+dy*dy<=reach){const rd=dm(s,r,raid,mul*hr)*(Wx(s).relaydmg||1);r.hp-=rd;if(dev)e.hp=Math.min(e.max,e.hp+Math.floor(e.max*0.015));}}
@@ -539,7 +551,7 @@ class Sim{
         const d2=dx*dx+dy*dy;if(d2<=rr*rr&&(!cfg.minr||d2>=cfg.minr*cfg.minr)&&(!best||e.pos>best.pos)){best=e;bp=p;}
       }
       const bu=buffOf(s,t);let d0=has(s,"lean")?Math.max(1,Math.round(cfg.draw*(1-Math.min(.5,.2*pks(s,"lean"))))):cfg.draw;
-      const dr=bu.dm>1?Math.ceil(d0*bu.dm):d0,cm=bu.cm*rateMul(s);
+      const dr=bu.dm>1?Math.ceil(d0*bu.dm):d0,cm=bu.cm*rateMul(s,cfg.type);
       if(best&&t.ammo>=dr){
         const fort=FACTIONS[s.fac].rule==="fortress"&&s.towers.some(o=>o!==t&&Math.abs(o.x-t.x)<=1&&Math.abs(o.y-t.y)<=1),dmul=(t.hi?1.25:1)*(fort?1.15:1);
         t.cd=cm!==1?Math.max(1,Math.floor(cfg.cd*cm)):cfg.cd;t.ammo-=dr;XM=dmul;const ch=fire(s,t,cfg,best);XM=1;
@@ -555,7 +567,7 @@ class Sim{
   waveEnd(){const s=this.s,W0=s.wave,onCache=c=>s.towers.some(o=>o.x===c.x&&o.y===c.y)||s.relays.some(o=>o.x===c.x&&o.y===c.y),caches=s.terrain.filter(c=>c.k==="cache"&&onCache(c)).length;
     s.phase="build";s.cash+=Math.floor((25+3*W0)*incomeMul(s))+6*caches;
     for(const t of s.towers){if(t.cut)t.cut=0;if(has(s,"repairs"))t.hp=mhp(t);else if(t.hp>0)t.hp=Math.min(mhp(t),t.hp+Math.floor(mhp(t)/4));}
-    if(has(s,"interest")){const q=pks(s,"interest");s.cash+=Math.min(Math.round(30*q),Math.floor(s.cash*.1*q));}
+    if(has(s,"interest")){const q=pks(s,"interest");s.cash+=Math.min(Math.round(25*q),Math.floor(s.cash*.08*q));}
     for(const o of s.towers)if(o.type==="rig"&&o.hp>0&&o.pw>0){const c=eff(o);s.cash+=(c.inc||0)+(c.grow||0)*Math.min(c.capw||0,o.age);if(c.grow)o.age++;}
     s.streak=s.wleak?0:(s.streak||0)+1;
     if(W0%3===0)rollOffer(s);
@@ -600,4 +612,4 @@ function checkReplay(rec,lim={}){ // rebuilds a recorded run from its settings a
     const s=sim.s;return{ok:true,sim,wave:s.wave,phase:s.phase,hp:s.hp,kills:s.stats.kills,bosses:s.stats.bosses||0,code:mapCodeOf(s)};
   }catch(e){return bad("replay crashed: "+(e&&e.message||e));}}
 if(typeof module!=="undefined"&&module.exports)module.exports={SIM_VERSION,Sim,verifyReplay,checkReplay,recordOf,replayIndex,mapCodeOf,dailySeed,dailyCode,
-  TOWERS,UPG,RUPG,ENEMIES,PERKS,PROJECTS,FACTIONS,RULES,BOSSES,AFFIX,WEATHER,EVENTS,DIRECTOR,EFAC,DIFF,GLYPH,costOf,upCost,relayCost,projCost,posOf,eff,rng,tree,netOf,route,inReach,attach,capOf,rcap,rmax,dcap,dflow,lkey,tierOf,nextTier,lvl};
+  TOWERS,UPG,RUPG,ENEMIES,PERKS,TPK,PROJECTS,FACTIONS,RULES,BOSSES,AFFIX,WEATHER,EVENTS,DIRECTOR,EFAC,DIFF,GLYPH,costOf,upCost,relayCost,projCost,packOf,gapK,rateMul,posOf,eff,rng,tree,netOf,route,inReach,attach,capOf,rcap,rmax,dcap,dflow,lkey,tierOf,nextTier,lvl};
