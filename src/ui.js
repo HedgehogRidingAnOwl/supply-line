@@ -10,11 +10,12 @@ const PREF="supplyline-prefs";
 function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify({fac:$("fac").value,tmode:$("tmode").value,dir:$("dir").checked}));}catch(e){}}
 function loadPrefs(){try{const p=JSON.parse(localStorage.getItem(PREF)||"{}");for(const id of["fac","tmode"])if(p[id]&&[...$(id).options].some(o=>o.value===p[id]))$(id).value=p[id];if(typeof p.dir==="boolean")$("dir").checked=p.dir;}catch(e){}}
 const mapCode=()=>sim.s.w+"x"+sim.s.h+"-"+sim.s.diff+"-"+sim.s.seed;
-function loadCode(){const m=/^\s*(\d+)\s*x\s*(\d+)\s*(?:-\s*d\s*\d+\s*)?-\s*(?:([emh])\s*-\s*)?(\d+)\s*$/i.exec($("code").value); // older codes with a depot count or no difficulty still load
-  if(!m||+m[4]>4294967295){say("That map code isn't valid. It should look like 20x12-m-123456789.");return;}
-  $("diff").value=(m[3]||"m").toLowerCase();
-  const cl=(v,lo,hi)=>Math.min(hi,Math.max(lo,+v));mapW=cl(m[1],10,50);mapH=cl(m[2],6,30);$("mw").value=mapW;$("mh").value=mapH;
-  newRun(+m[4]);closeSetup();say("Loaded map "+mapCode()+". "+wxLine());}
+function parseCode(v){const m=/^\s*(\d+)\s*x\s*(\d+)\s*(?:-\s*d\s*\d+\s*)?-\s*(?:([emh])\s*-\s*)?(\d+)\s*$/i.exec(v||""); // older codes with a depot count or no difficulty still load
+  if(!m||+m[4]>4294967295)return null;const cl=(v,lo,hi)=>Math.min(hi,Math.max(lo,+v));return{w:cl(m[1],10,50),h:cl(m[2],6,30),d:(m[3]||"m").toLowerCase(),seed:+m[4]};}
+function loadCode(){const c=parseCode($("code").value);
+  if(!c){say("That map code isn't valid. It should look like 20x12-m-123456789.");return;}
+  $("diff").value=c.d;mapW=c.w;mapH=c.h;$("mw").value=mapW;$("mh").value=mapH;
+  newRun(c.seed);closeSetup();say("Loaded map "+mapCode()+". "+wxLine());}
 let vclock=0,fx=[],leakT=-1e9,mapW=20,mapH=12,SC=1,paused=false,autoT=0;const AUTO_MS=2000;
 function setPause(v){paused=v;const b=$("bPause");b.setAttribute("aria-pressed",v);b.innerHTML=(v?"Resume":"Pause")+"<kbd>P</kbd>";}
 const autoOn=()=>$("auto").checked;const LW=()=>cv.width/SC,LH=()=>cv.height/SC; // logical board size; the canvas backs it at SC pixels per unit so it stays sharp when scaled up
@@ -48,7 +49,7 @@ function cycleSpeed(){speed=speed===1?2:speed===2?4:1;$("bSpeed").innerHTML="Spe
 function toggleNet(){netView=!netView;$("bNet").setAttribute("aria-pressed",netView);}
 $("bMode").onclick=toggleMode;
 $("bSpeed").onclick=cycleSpeed;
-$("bNew").onclick=()=>{readSize();const v=parseInt($("seed").value,10);newRun(Number.isFinite(v)&&v>=0&&v<=4294967295?v:(Math.random()*4294967296)>>>0);closeSetup();};
+$("bNew").onclick=()=>{readSize();const v=formSeed();newRun(v!==null?v:rseed());closeSetup();};
 $("bNet").onclick=toggleNet;
 $("bAgain").onclick=()=>openSetup(true);
 $("bSkip").onclick=()=>pending.push({t:"perk",k:"skip"});
@@ -56,10 +57,14 @@ $("bRetry").onclick=()=>{syncForm();newRun(sim.s.seed);say("Restarted the same r
 /* ===== RUN SETUP POPUP: opened by New run (pressed twice) or from the run-over screen; nothing changes until Start run ===== */
 const rseed=()=>(Math.random()*4294967296)>>>0;
 function readSize(){const f=(id,lo,hi,d)=>{const v=parseInt($(id).value,10);return Math.min(hi,Math.max(lo,Number.isFinite(v)?v:d));};mapW=f("mw",10,50,20);mapH=f("mh",6,30,12);$("mw").value=mapW;$("mh").value=mapH;}
+function formSeed(){const v=parseInt($("seed").value,10);return Number.isFinite(v)&&v>=0&&v<=4294967295?v:null;} // what Start run will use; blank or invalid means a random seed
+function formCode(){const f=(id,lo,hi,d)=>{const v=parseInt($(id).value,10);return Math.min(hi,Math.max(lo,Number.isFinite(v)?v:d));},sd=formSeed();
+  return sd===null?"":f("mw",10,50,20)+"x"+f("mh",6,30,12)+"-"+$("diff").value+"-"+sd;}
+function updCode(){$("code").value=formCode();} // keeps the map code in step with the seed, size and difficulty fields
 function syncForm(){const s=sim.s;$("fac").value=s.fac;$("diff").value=s.diff;$("tmode").value=s.draft?"draft":"all";$("dir").checked=s.dir;$("mw").value=mapW=s.w;$("mh").value=mapH=s.h;$("seed").value=s.seed;$("code").value=mapCode();}
 function setupPreview(){const k=$("fac").value,F=FACTIONS[k];setT("sFacName",F.n+" · "+F.tag.toLowerCase());const B=$("sFac");B.innerHTML="";facBlock(k,B);}
 let setupPaused=false,setupReturn=null,armT=-1e9,armTimer=0;
-function openSetup(fresh){syncForm();if(fresh)$("seed").value=rseed();setupPreview();renderMaps();$("sMsg").textContent="";setupReturn=document.activeElement;
+function openSetup(fresh){syncForm();if(fresh)$("seed").value=rseed();updCode();setupPreview();renderMaps();$("sMsg").textContent="";setupReturn=document.activeElement;
   if(!paused&&sim.s.phase==="wave"){setPause(true);setupPaused=true;}$("setupM").hidden=false;$("setupM").querySelector(".gbody").scrollTop=0;try{$("bNew").focus({preventScroll:true});}catch(e){}}
 function closeSetup(){if($("setupM").hidden)return;$("setupM").hidden=true;syncForm();if(setupPaused){setPause(false);setupPaused=false;}try{setupReturn&&setupReturn.focus&&setupReturn.focus();}catch(e){}}
 function disarm(){armT=-1e9;clearTimeout(armTimer);const b=$("bNewRun");b.textContent="New run";b.setAttribute("aria-pressed","false");}
@@ -68,10 +73,12 @@ $("bNewRun").onclick=()=>{const b=$("bNewRun");if(performance.now()-armT<3000){d
 $("sClose").onclick=closeSetup;
 $("setupM").addEventListener("click",e=>{if(e.target===$("setupM"))closeSetup();});
 $("fac").onchange=setupPreview;
-$("bRand").onclick=()=>{$("seed").value=rseed();};
+$("bRand").onclick=()=>{$("seed").value=rseed();updCode();};
+for(const id of["seed","mw","mh"])$(id).addEventListener("input",updCode);$("diff").addEventListener("change",updCode);
+$("code").addEventListener("input",()=>{const c=parseCode($("code").value);if(c){$("mw").value=c.w;$("mh").value=c.h;$("diff").value=c.d;$("seed").value=c.seed;}}); // a typed or pasted code fills the fields in
 $("bLoad").onclick=loadCode;
 $("code").addEventListener("keydown",e=>{if(e.key==="Enter")loadCode();});
-$("bCopy").onclick=()=>{const v=mapCode();$("code").value=v;
+$("bCopy").onclick=()=>{const v=$("code").value.trim();if(!parseCode(v)){say("Enter a seed (or a map code) first.");return;}
   const done=()=>say("Map code copied: "+v),fb=()=>{try{$("code").select();document.execCommand("copy");done();}catch(e){say("Select the code and copy it manually.");}};
   try{navigator.clipboard.writeText(v).then(done,fb);}catch(e){fb();}};
 $("bDaily").onclick=()=>{const ds=today();

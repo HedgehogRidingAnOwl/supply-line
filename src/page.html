@@ -378,17 +378,17 @@ kbd{font:500 .72rem "Barlow",system-ui,sans-serif;border:1px solid var(--line);b
         <label for="tmode">Towers</label><select id="tmode"><option value="draft">Draft: start with 3, unlock more</option><option value="all">All towers (sandbox)</option></select>
         <label for="dir">Director</label><label class="chk"><input type="checkbox" id="dir" checked> Enemies counter your tactics</label>
         <label for="diff">Difficulty</label><select id="diff"><option value="e">Easy: curvy path, more special tiles and depots</option><option value="m" selected>Medium</option><option value="h">Hard: straighter path, fewer special tiles and depots</option></select>
-        <label for="seed">Seed</label><input id="seed" inputmode="numeric">
+        <label for="seed">Seed</label><input id="seed" inputmode="numeric" placeholder="Random">
         <label for="mw">Width</label><input id="mw" type="number" min="10" max="50" value="20" inputmode="numeric">
         <label for="mh">Height</label><input id="mh" type="number" min="6" max="30" value="12" inputmode="numeric">
       </div>
       <label for="code" style="display:block;margin-top:12px">Map code</label>
-      <div class="code"><input id="code" spellcheck="false" autocomplete="off" aria-describedby="codeHelp"><button id="bCopy">Copy</button><button id="bLink">Copy link</button><button id="bLoad">Load</button></div>
-      <p class="small muted" id="codeHelp" style="margin-top:6px">Size, difficulty and seed of the current map. Copy it to share, or paste one and press Load to play that map right away. Faction is not included.</p>
+      <div class="code"><input id="code" spellcheck="false" autocomplete="off" aria-describedby="codeHelp" placeholder="Enter a seed, or paste a code"><button id="bCopy">Copy</button><button id="bLink">Copy link</button><button id="bLoad">Load</button></div>
+      <p class="small muted" id="codeHelp" style="margin-top:6px">Size, difficulty and seed of the map you're setting up; it changes as you edit them. Copy it to share, or paste one to fill in the fields (Load plays it right away). Faction is not included.</p>
         </div>
         <div class="sfac"><h3 id="sFacName"></h3><div id="sFac"></div></div>
       </div>
-      <div class="saved"><h3>Saved maps</h3><div class="code"><input id="smName" placeholder="Name for the current map (optional)" maxlength="40"><button id="bSaveMap">Save current map</button></div><ul class="maplist" id="mapList"></ul></div>
+      <div class="saved"><h3>Saved maps</h3><div class="code"><input id="smName" placeholder="Name for this map (optional)" maxlength="40"><button id="bSaveMap">Save this map</button></div><ul class="maplist" id="mapList"></ul></div>
       <div class="controls"><button id="bNew" class="primary">Start run</button><button id="bRand">Random seed</button><button id="bDaily">Today's map</button><button id="bVerify">Verify replay</button></div>
       <p class="status muted" id="sMsg" role="status"></p>
       <p class="small muted">Starting a run ends the current one; Cancel goes back to it. Depot count comes from difficulty and map size.</p>
