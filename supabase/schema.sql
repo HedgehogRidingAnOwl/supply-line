@@ -126,10 +126,3 @@ grant select on public.profiles to anon, authenticated;
 grant select on public.runs to anon, authenticated;
 grant insert, delete on public.runs to authenticated;
 grant select, insert, update, delete on public.saved_maps to authenticated;
-e_role) reads pending runs and marks them checked
-grant select, update on public.runs to service_role;
--- the website
-grant select on public.profiles to anon, authenticated;
-grant select on public.runs to anon, authenticated;
-grant insert, delete on public.runs to authenticated;
-grant select, insert, update, delete on public.saved_maps to authenticated;

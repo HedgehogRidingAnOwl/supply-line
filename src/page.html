@@ -268,13 +268,16 @@ html{background:var(--bg)}
 .hotbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .drow{display:none;grid-column:1/-1;align-items:center;gap:8px}
 .drow[hidden],.sheet[hidden]{display:none!important}
-#dockTxt{flex:1;min-width:0;font-size:.86rem;line-height:1.3}
+.drow{min-height:40px} /* fixed height: Place and Cancel appearing must not resize the board */
+#dockTxt{flex:1;min-width:0;font-size:.86rem;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .dbtns{display:flex;gap:6px;flex:none}
 .dbtns button{padding:8px 12px}
 .sheet{display:none}
 .wavebox{display:flex;flex-direction:column;gap:5px}
 .wrow{display:flex;gap:6px}
-.wavebox{width:clamp(250px,24vw,330px)} /* fixed width, so a longer wave label never shifts the build bar */
+.wavebox{width:clamp(300px,28vw,420px)} /* fixed width, so a longer wave label never shifts the build bar */
+.wrow button{white-space:nowrap}
+@media (min-width:1366px) and (max-width:1499px){.wrow kbd{display:none}} /* a little more room for the wave button; the keys are in the guide and the tooltips */
 #bWave{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (min-width:641px){.over{z-index:3}} /* reward and game-over screens sit above the message toast (on phones they already cover the screen) */
 .wopts{display:flex;flex-wrap:wrap;gap:4px 14px}
@@ -290,7 +293,7 @@ html{background:var(--bg)}
 .modes{display:flex;gap:6px}
 .modes button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px}
 .modes kbd{margin:0}
-@media (pointer:coarse){.drow{display:flex}}
+@media (pointer:coarse){.drow{display:flex}#tip{display:none}} /* on touch screens the hint row in the build bar says it, so the line under the board would repeat it */
 @media (min-width:980px){
   html,body{height:100%}
   .app{height:100vh;height:100dvh;overflow:hidden}
@@ -303,11 +306,13 @@ html{background:var(--bg)}
   .menuw{display:none;position:absolute;right:0;top:40px;z-index:25;flex-direction:column;gap:8px;padding:10px;min-width:200px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
   .menuw.open{display:flex}
   .nav,.nav2{flex-direction:column;align-items:stretch}
+}
+@media (min-width:980px) and (max-width:1365px){ /* the build bar gets its own row until the window is wide enough for everything in one */
   .hotbar{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}
   .drow{order:-2}
   .strip{order:-1;grid-column:1/-1;justify-content:safe center;border:0;padding:0 0 6px;border-bottom:1px solid var(--line)}
   .wavebox{width:auto;flex-direction:row;align-items:center;gap:16px}
-  #bWave{flex:0 1 auto;min-width:200px}
+  #bWave{flex:0 1 auto;min-width:230px}
 }
 @media (max-width:979px){
   .app{padding:8px 12px calc(var(--dockH,160px) + 12px)}
@@ -328,7 +333,12 @@ html{background:var(--bg)}
   .layout{grid-template-columns:minmax(0,1fr)}
   .hotbar.selmode .strip,.hotbar.selmode .wopts,.hotbar.selmode .modes{display:none} /* with something selected, its panel takes the build list's place */
   .boardwrap{max-width:none!important}
-  .side{min-height:320px}
+  .side{position:fixed;left:0;right:0;top:0;bottom:var(--dockH,160px);z-index:19;border-radius:0;border-width:0 0 1px;display:none;min-height:0} /* on a phone the details open over the board, and Details or Back to map closes them */
+  .side.open{display:flex}
+  .sidehd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;border-bottom:1px solid var(--line);flex:none}
+  .sidehd strong{font:600 1.1rem "Barlow Semi Condensed",system-ui,sans-serif}
+  .sidehd button{padding:9px 14px}
+  .mob{display:inline-flex}
   .hotbar{position:fixed;left:0;right:0;bottom:0;z-index:20;grid-template-columns:minmax(0,1fr) auto;gap:8px;border-radius:14px 14px 0 0;border-width:1px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.14);
     padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
   .wavebox{display:contents;width:auto}
@@ -351,6 +361,29 @@ html{background:var(--bg)}
 .sacts button small{font-size:.76rem;opacity:.9}
 .sacts .sell{flex:0 0 auto}
 :fullscreen{background:var(--bg)}
+@media (min-width:980px){.sidehd,.mob{display:none}} /* phone-only: the details panel's header and the menu's tab shortcuts */
+/* the director's note floats over the board's top-right corner, hides itself, and comes back from the corner button */
+.fl{position:absolute;top:8px;right:8px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:calc(100% - 16px);pointer-events:none}
+.fl>*{pointer-events:auto}
+.boardwrap.fight .fl{top:36px}
+.chips{display:flex;gap:6px;pointer-events:none}.chips>*{pointer-events:auto}
+.chips:not(:has(> :not([hidden]))){display:none}
+.dchip{display:flex;align-items:center;gap:6px;padding:5px 10px;font-size:.84rem;background:var(--surface);border-left:4px solid var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.dchip.boss{border-left-color:var(--enemy)}
+.bossbar{position:absolute;top:6px;left:8px;right:8px;z-index:2;display:flex;align-items:center;gap:8px;height:24px;padding:0 10px;border:0;border-radius:12px;background:rgba(15,25,31,.82);color:#fff;font-size:.8rem;text-align:left}
+.bossbar[hidden]{display:none}
+.bbname{font-weight:600;white-space:nowrap}
+.bbtrack{position:relative;flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden;min-width:60px}
+.bbtrack i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ff6b5e}
+.bbtrack u{position:absolute;left:0;top:0;height:3px;width:0;background:#58c6ff}
+.bbtxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%;opacity:.9}
+.dchip[hidden],.dpop[hidden]{display:none!important}
+.dchip.on::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--enemy)}
+.dpop{position:relative;width:360px;max-width:100%;box-shadow:0 8px 24px rgba(0,0,0,.22);padding-right:40px;transition:opacity .4s}
+.dpop.fade{opacity:0}
+.dpop .ad{display:block!important}.dpop .more{display:none!important}
+.dx{position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;line-height:1;font-size:1.1rem;display:grid;place-items:center}
+@media (max-width:979px){.toast{max-width:calc(100% - 165px)}.chips{flex-direction:column;align-items:flex-end}.boardwrap.fight .toast{top:36px}.bbtxt{display:none}}
 </style>
 </head>
 <body>
@@ -360,7 +393,7 @@ html{background:var(--bg)}
   <button id="bMenu" class="menubtn" aria-expanded="false" aria-controls="menuW">Menu</button>
   <div class="menuw" id="menuW">
     <nav class="nav" aria-label="Game menu"><button id="bGuide" class="guide-btn">Guide<kbd>G</kbd></button><button id="bRuns" class="guide-btn">My runs</button><button id="bBoards" class="guide-btn" hidden>Leaderboards</button><button id="bAcct" class="guide-btn" hidden>Sign in</button></nav>
-    <div class="nav2"><button id="bFull" class="guide-btn" hidden>Fullscreen</button><button id="bNewRun" class="guide-btn" aria-pressed="false" title="Opens the run setup. Press twice, so a stray click can't end your run.">New run</button></div>
+    <div class="nav2"><button id="bProjM" class="guide-btn mob">Projects</button><button id="bPerksM" class="guide-btn mob">Perks</button><button id="bInfoM" class="guide-btn mob">Run info</button><button id="bFull" class="guide-btn" hidden>Fullscreen</button><button id="bNewRun" class="guide-btn" aria-pressed="false" title="Opens the run setup. Press twice, so a stray click can't end your run.">New run</button></div>
   </div>
   <div class="hud" aria-live="off">
     <div class="stat"><span class="k">Cash</span><span class="v" id="hCash">0</span></div>
@@ -376,12 +409,17 @@ html{background:var(--bg)}
   <span class="foes">Enemies <b id="iFoes"></b></span>
 </div>
 <div class="rpbar" id="rpBar" hidden><span id="rpTxt">Replay</span><span class="rpb"><button id="rpPlay">Pause</button><button id="rpSpeed">Speed 2x</button><button id="rpNext">Next wave</button><button id="rpRestart">Restart</button><button id="rpExit" class="primary">Exit replay</button></span></div>
-<div class="alerts" id="alerts"><div class="alert" id="aBoss" hidden></div><div class="alert dir" id="aDir" hidden></div></div>
 <div class="layout">
   <section class="boardcol" id="boardcol">
     <div class="boardwrap" id="boardwrap">
       <div class="scroller"><canvas id="cv" width="800" height="480" aria-label="Game board"></canvas></div>
       <div class="toast" id="msg" role="status"></div>
+      <button class="bossbar" id="bossBar" hidden aria-controls="aBoss" aria-expanded="false" title="Show the boss's abilities"><span class="bbname" id="bbName"></span><span class="bbtrack"><i id="bbHp"></i><u id="bbSh"></u></span><span class="bbtxt" id="bbTxt"></span></button>
+      <div class="fl" id="fl">
+        <div class="chips"><button class="dchip boss" id="bBoss" hidden aria-controls="aBoss" aria-expanded="false" title="The boss that's coming, and how to counter it">Boss</button><button class="dchip" id="bDir" hidden aria-controls="aDir" aria-expanded="false" title="What the director is sending, and why">Director</button></div>
+        <div class="alert dpop" id="aBoss" role="status" hidden><div id="aBossBody"></div><button class="dx" id="aBossX" aria-label="Close the boss note">&times;</button></div>
+        <div class="alert dir dpop" id="aDir" role="status" hidden><div id="aDirBody"></div><button class="dx" id="aDirX" aria-label="Close the director note">&times;</button></div>
+      </div>
       <div class="over" id="perkOv" role="dialog" aria-labelledby="perkTitle" hidden>
         <h2 id="perkTitle">Choose a perk</h2>
         <p id="perkTxt">Pick one upgrade for the rest of this run. The next wave starts after you choose.</p>
@@ -399,7 +437,8 @@ html{background:var(--bg)}
     </div>
     <div class="status" id="tip"></div>
   </section>
-  <aside class="side" id="side">
+  <aside class="side" id="side" aria-label="Details">
+    <div class="sidehd"><strong>Details</strong><button id="sideX">Back to map</button></div>
     <div class="tabs" role="tablist" aria-label="Inspector">
       <button role="tab" id="tSel" aria-controls="pSel" aria-selected="true">Selected</button>
       <button role="tab" id="tProj" aria-controls="pProj" aria-selected="false" tabindex="-1">Projects</button>
@@ -421,8 +460,8 @@ html{background:var(--bg)}
       <li>Terrain: &#9650; high ground boosts towers and relays, $ caches pay each wave, green path tiles slow enemies. Corroded enemies take more shock; slowed enemies take more fire.</li>
       <li>Between waves the game is frozen: supply, healing and upkeep only run during a wave. Pause stops everything, but you can still build. Auto-start begins the next wave 2 seconds after one is cleared. Autopilot also picks a random reward, accepts every event and starts each wave, so the run keeps going while you're away.</li>
       <li>You start with 3 towers: 2 attack towers with different damage types, plus 1 you pick. Every 3 waves choose a reward: a new tower blueprint or a perk. Perks have no downsides and stack: each extra copy adds a smaller bonus. Some waves bring an event with a deal to take or leave.</li>
-      <li>Every 10th wave ends with a boss. A warning appears 2 waves ahead with its ability, affixes and a counter. Each map has one weather for the whole run.</li>
-      <li>With the director on, enemies send counters to your tactics for 2 waves at a time. The banner above the board says what and why.</li>
+      <li>Every 10th wave ends with a boss. A note appears between waves 2 waves ahead with its ability, affixes and a counter; during the fight just a slim health bar shows. Each map has one weather for the whole run.</li>
+      <li>With the director on, enemies send counters to your tactics for 2 waves at a time. A note over the board says what and why; the Director button in the board's corner brings it back.</li>
       <li>Anything you build between waves can be sold back for its full price until the next wave starts; after that, selling returns 70%.</li>
       <li>When the page opens you choose today's daily challenge or a new run. Later, New run (press it twice) opens the run setup: faction, difficulty, map size, towers and director. Today's map there gives everyone the same map each day, and the same picks always bring the same offers on a map. Your best wave on each map, faction and mode is saved in this browser.</li>
       <li>For bot authors: the simulation is available in the browser console as <code>SupplyLine.Sim</code>, with the game tables beside it.</li>
